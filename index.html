@@ -399,12 +399,8 @@ const PRIS = [{
 // 하단 네비 탭
 const NAV_TABS = [{
   id: "list",
-  label: "업무",
+  label: "기록",
   icon: "📋"
-}, {
-  id: "date",
-  label: "날짜별",
-  icon: "📅"
 }, {
   id: "tag",
   label: "태그별",
@@ -414,6 +410,7 @@ const NAV_TABS = [{
   label: "담당자",
   icon: "👤"
 }];
+const isTask = entry => entry.kind !== "memo";
 
 // ── 유틸 ─────────────────────────────────────────────────
 const pad = n => String(n).padStart(2, "0");
@@ -759,19 +756,20 @@ function exportXLSX(entries, cats, contacts) {
   const wb = XLSX_LIB.utils.book_new();
   // 항목 시트
   const eRows = entries.map(e => ({
+    유형: isTask(e) ? "할 일" : "메모",
     분류: getCat(e.category).label,
-    우선순위: getPri(e.priority).label,
+    우선순위: isTask(e) ? getPri(e.priority).label : "",
     날짜: e.date,
-    마감기한: e.deadline || "",
+    마감기한: isTask(e) ? e.deadline || "" : "",
     제목: e.title,
     내용: e.body || "",
     태그: (e.tags || []).join(", "),
-    완료: e.done ? "완료" : "미완료",
+    완료: isTask(e) ? e.done ? "완료" : "미완료" : "",
     등록일시: fmtTs(e.createdAt),
     수정일시: fmtTs(e.updatedAt)
   }));
   const ws1 = XLSX_LIB.utils.json_to_sheet(eRows);
-  ws1["!cols"] = [14, 9, 12, 12, 30, 40, 20, 7, 18, 18].map(w => ({
+  ws1["!cols"] = [8, 14, 9, 12, 12, 30, 40, 20, 7, 18, 18].map(w => ({
     wch: w
   }));
   XLSX_LIB.utils.book_append_sheet(wb, ws1, "업무 항목");
@@ -900,7 +898,8 @@ function PriBadge({
 //  항목 카드
 // ══════════════════════════════════════════════════════════
 function Card({
-  entry,
+  entry: record,
+  snippet,
   cats,
   selected,
   onSelect,
@@ -909,6 +908,11 @@ function Card({
   onToggle
 }) {
   const [expanded, setExpanded] = useState(false);
+  const task = isTask(record);
+  const entry = task ? record : {
+    ...record,
+    done: false
+  };
   const cat = cats.find(c => c.id === entry.category) || cats[0] || {
     color: "#888"
   };
@@ -954,14 +958,20 @@ function Card({
   }, /*#__PURE__*/React.createElement(CatBadge, {
     id: entry.category,
     cats: cats
-  }), !entry.done && /*#__PURE__*/React.createElement(PriBadge, {
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "#555",
+      fontWeight: 600
+    }
+  }, task ? "할 일" : "메모"), task && !entry.done && /*#__PURE__*/React.createElement(PriBadge, {
     id: entry.priority
   }), entry.date && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 10,
       color: "#bbb"
     }
-  }, "📅 " + entry.date), entry.deadline && !entry.done && dday && /*#__PURE__*/React.createElement("span", {
+  }, "📅 " + entry.date), task && entry.deadline && !entry.done && dday && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 10,
       fontWeight: 700,
@@ -970,7 +980,7 @@ function Card({
       padding: "2px 7px",
       borderRadius: 8
     }
-  }, "🗓 " + entry.deadline + " (" + dday.label + ")"), entry.done && /*#__PURE__*/React.createElement("span", {
+  }, "🗓 " + entry.deadline + " (" + dday.label + ")"), task && entry.done && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 10,
       color: "#27ae60",
@@ -1004,13 +1014,25 @@ function Card({
       color: "#777",
       fontWeight: 400
     }
-  }, expanded ? "▴ 접기" : "▾ 펼치기")), !expanded && /*#__PURE__*/React.createElement("div", {
+  }, expanded ? "▴ 접기" : "▾ 펼치기")), !expanded && snippet && /*#__PURE__*/React.createElement("p", {
+    style: {
+      marginTop: 6,
+      fontSize: 13,
+      color: "#555",
+      lineHeight: 1.5,
+      overflowWrap: "anywhere",
+      display: "-webkit-box",
+      WebkitLineClamp: 2,
+      WebkitBoxOrient: "vertical",
+      overflow: "hidden"
+    }
+  }, snippet.before, /*#__PURE__*/React.createElement("mark", null, snippet.match), snippet.after), !expanded && !snippet && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: 6,
       fontSize: 11,
-      color: "#999"
+      color: "#777"
     }
-  }, [entry.body || entry.bodyHtml ? "메모 있음" : "", entry.photos?.length || entry.photo ? `사진 ${entry.photos?.length || 1}장` : "", entry.attachments?.length ? `첨부 ${entry.attachments.length}개` : ""].filter(Boolean).join(" · ")), expanded && /*#__PURE__*/React.createElement("div", {
+  }, [entry.body || entry.bodyHtml ? "내용 있음" : "", entry.photos?.length || entry.photo ? `사진 ${entry.photos?.length || 1}장` : "", entry.attachments?.length ? `첨부 ${entry.attachments.length}개` : ""].filter(Boolean).join(" · ")), expanded && /*#__PURE__*/React.createElement("div", {
     id: `task-details-${entry.id}`,
     style: {
       borderTop: "1px solid #eee",
@@ -1070,7 +1092,7 @@ function Card({
       marginTop: 12
     }
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => onEdit(entry),
+    onClick: () => onEdit(record),
     style: {
       padding: "7px 12px",
       border: "1px solid #ddd",
@@ -1089,7 +1111,7 @@ function Card({
       color: "#c0392b",
       cursor: "pointer"
     }
-  }, "\uC0AD\uC81C")))), /*#__PURE__*/React.createElement("div", {
+  }, "\uC0AD\uC81C")))), task && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       flexDirection: "column",
@@ -1126,8 +1148,9 @@ function SelectionBar({
   barRef
 }) {
   const selEntries = entries.filter(e => selected.has(e.id));
-  const doneCount = selEntries.filter(e => e.done).length;
-  const undoneCount = selEntries.length - doneCount;
+  const tasks = selEntries.filter(isTask);
+  const doneCount = tasks.filter(e => e.done).length;
+  const undoneCount = tasks.length - doneCount;
   const catCounts = {};
   selEntries.forEach(e => {
     catCounts[e.category] = (catCounts[e.category] || 0) + 1;
@@ -1208,7 +1231,7 @@ function SelectionBar({
       gap: 6,
       flexWrap: "wrap"
     }
-  }, /*#__PURE__*/React.createElement("button", {
+  }, tasks.length > 0 && /*#__PURE__*/React.createElement("button", {
     disabled: !undoneCount,
     onClick: onMarkDone,
     style: {
@@ -1610,7 +1633,38 @@ function EntryModal({
       border: 0,
       minWidth: 0
     }
-  }, /*#__PURE__*/React.createElement(Lbl, null, "\uBD84\uB958"), /*#__PURE__*/React.createElement(MobSelect, {
+  }, /*#__PURE__*/React.createElement("div", {
+    role: "group",
+    "aria-label": "\uAE30\uB85D \uC720\uD615",
+    style: {
+      display: "flex",
+      gap: 4,
+      padding: 4,
+      marginBottom: 12,
+      background: "#e6e6e1",
+      borderRadius: 8
+    }
+  }, [["memo", "메모"], ["task", "할 일"]].map(([kind, label]) => {
+    const active = isTask(form) === (kind === "task");
+    return /*#__PURE__*/React.createElement("button", {
+      key: kind,
+      type: "button",
+      "aria-pressed": active,
+      onClick: () => updateForm({
+        kind
+      }),
+      style: {
+        flex: 1,
+        padding: 9,
+        border: 0,
+        borderRadius: 6,
+        background: active ? "#fff" : "transparent",
+        color: "#1a1a2e",
+        fontWeight: 700,
+        cursor: "pointer"
+      }
+    }, label);
+  })), /*#__PURE__*/React.createElement(Lbl, null, "\uBD84\uB958"), /*#__PURE__*/React.createElement(MobSelect, {
     value: form.category,
     onChange: v => f("category", v),
     style: {
@@ -1626,7 +1680,7 @@ function EntryModal({
       gap: 10,
       marginBottom: 12
     }
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Lbl, null, "\uC6B0\uC120\uC21C\uC704"), /*#__PURE__*/React.createElement(MobSelect, {
+  }, isTask(form) && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Lbl, null, "\uC6B0\uC120\uC21C\uC704"), /*#__PURE__*/React.createElement(MobSelect, {
     value: form.priority,
     onChange: v => f("priority", v)
   }, PRIS.map(p => /*#__PURE__*/React.createElement("option", {
@@ -1644,7 +1698,7 @@ function EntryModal({
       fontSize: 14,
       boxSizing: "border-box"
     }
-  }))), /*#__PURE__*/React.createElement(Lbl, null, "\uD83D\uDDD3 \uB9C8\uAC10\uAE30\uD55C (\uC120\uD0DD)"), /*#__PURE__*/React.createElement("input", {
+  }))), isTask(form) && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Lbl, null, "\uD83D\uDDD3 \uB9C8\uAC10\uAE30\uD55C (\uC120\uD0DD)"), /*#__PURE__*/React.createElement("input", {
     type: "date",
     value: form.deadline || "",
     onChange: e => f("deadline", e.target.value),
@@ -1657,7 +1711,7 @@ function EntryModal({
       boxSizing: "border-box",
       marginBottom: 12
     }
-  }), /*#__PURE__*/React.createElement(Lbl, null, "\uC81C\uBAA9 *"), /*#__PURE__*/React.createElement("input", {
+  })), /*#__PURE__*/React.createElement(Lbl, null, "\uC81C\uBAA9 *"), /*#__PURE__*/React.createElement("input", {
     value: form.title,
     onChange: e => f("title", e.target.value),
     placeholder: "\uC81C\uBAA9\uC744 \uC785\uB825\uD558\uC138\uC694",
@@ -4308,8 +4362,8 @@ function App({
   const [calendarVisit, setCalendarVisit] = useState(0);
   const [catFilter, setCatFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("active");
-  const [sortBy, setSortBy] = useState("priority");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("date_desc");
   const [modal, setModal] = useState(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -4610,7 +4664,7 @@ function App({
   }
   function toggleDone(id) {
     markDirty();
-    setEntries(p => p.map(e => e.id === id ? {
+    setEntries(p => p.map(e => e.id === id && isTask(e) ? {
       ...e,
       done: !e.done,
       updatedAt: Date.now()
@@ -4627,7 +4681,7 @@ function App({
   }
   function markDone(val) {
     markDirty();
-    setEntries(p => p.map(e => selected.has(e.id) ? {
+    setEntries(p => p.map(e => selected.has(e.id) && isTask(e) ? {
       ...e,
       done: val,
       updatedAt: Date.now()
@@ -4796,37 +4850,46 @@ function App({
   const liveContacts = contacts.filter(isLiveRecord).sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER));
   const counts = {};
   cats.forEach(c => {
-    counts[c.id] = liveEntries.filter(e => e.category === c.id && !e.done).length;
+    counts[c.id] = liveEntries.filter(e => e.category === c.id).length;
   });
-  const totalActive = liveEntries.filter(e => !e.done).length;
-  const statusLabel = {
-    active: "미완료",
-    done: "완료",
-    all: "전체"
-  }[statusFilter];
-  const statusEntries = liveEntries.filter(e => statusFilter === "all" || (statusFilter === "done" ? !!e.done : !e.done));
+  const totalActive = liveEntries.filter(e => isTask(e) && !e.done).length;
+  const statusOptions = [["all", "전체"], ["memo", "메모"], ["active", "미완료"], ["done", "완료"]];
+  const statusLabel = statusOptions.find(([value]) => value === statusFilter)[1];
+  function matchesStatus(entry, status) {
+    if (status === "all") return true;
+    if (status === "memo") return !isTask(entry);
+    return isTask(entry) && !!entry.done === (status === "done");
+  }
+  const statusEntries = liveEntries.filter(e => matchesStatus(e, statusFilter));
   const filterScope = tab === "list" ? liveEntries.filter(e => catFilter === "all" || e.category === catFilter) : liveEntries;
-  const statusCounts = {
-    active: filterScope.filter(e => !e.done).length,
-    done: filterScope.filter(e => e.done).length,
-    all: filterScope.length
-  };
+  const statusCounts = Object.fromEntries(statusOptions.map(([value]) => [value, filterScope.filter(e => matchesStatus(e, value)).length]));
   function changeStatusFilter(value) {
     setStatusFilter(value);
     setSelected(new Set());
   }
-  const filtered = statusEntries.filter(e => {
-    if (catFilter !== "all" && e.category !== catFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      return e.title.toLowerCase().includes(q) || (e.body || "").toLowerCase().includes(q) || (e.tags || []).some(t => t.toLowerCase().includes(q));
+  const query = search.trim().replace(/\s+/g, " ").toLowerCase();
+  const snippets = new Map();
+  const filtered = (query ? liveEntries : statusEntries).filter(e => {
+    if (!query) return catFilter === "all" || e.category === catFilter;
+    const body = (e.body || "").replace(/\s+/g, " ");
+    const index = body.toLowerCase().indexOf(query);
+    if (index >= 0) {
+      const start = Math.max(0, index - 28);
+      const end = Math.min(body.length, index + query.length + 64);
+      snippets.set(e.id, {
+        before: (start ? "…" : "") + body.slice(start, index),
+        match: body.slice(index, index + query.length),
+        after: body.slice(index + query.length, end) + (end < body.length ? "…" : "")
+      });
     }
-    return true;
+    return index >= 0 || [e.title, ...(e.tags || [])].some(value => (value || "").toLowerCase().includes(query));
   }).sort((a, b) => {
-    if (a.done !== b.done) return a.done ? 1 : -1;
-    if (!a.done) {
-      if (sortBy === "date_desc") return b.updatedAt - a.updatedAt;
-      if (sortBy === "date_asc") return a.updatedAt - b.updatedAt;
+    if (sortBy === "date_desc") return b.updatedAt - a.updatedAt;
+    if (sortBy === "date_asc") return a.updatedAt - b.updatedAt;
+    const aActive = isTask(a) && !a.done,
+      bActive = isTask(b) && !b.done;
+    if (aActive !== bActive) return aActive ? -1 : 1;
+    if (aActive) {
       // 마감기한 임박 우선 → 마감기한 없으면 뒤로
       const aHas = !!a.deadline,
         bHas = !!b.deadline;
@@ -4842,7 +4905,8 @@ function App({
     return b.updatedAt - a.updatedAt;
   });
   const blankForm = () => ({
-    category: catFilter !== "all" ? catFilter : cats[0]?.id || "task",
+    kind: "memo",
+    category: !query && catFilter !== "all" ? catFilter : cats[0]?.id || "task",
     title: "",
     body: "",
     priority: "mid",
@@ -5050,6 +5114,7 @@ function App({
   }, ...cats].map(cat => /*#__PURE__*/React.createElement("button", {
     key: cat.id,
     onClick: () => {
+      setSearch("");
       setCatFilter(cat.id);
       setSelected(new Set());
       setTab("list");
@@ -5142,6 +5207,22 @@ function App({
     }
   }, "\uD83E\uDE7A \uB3D9\uAE30\uD654 \uC9C4\uB2E8"), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
+      setCalendarVisit(v => v + 1);
+      changeStatusFilter("all");
+      setTab("date");
+      setShowSidebar(false);
+    },
+    style: {
+      padding: 10,
+      border: "1px solid #ddd",
+      borderRadius: 8,
+      background: "#fff",
+      color: "#444",
+      cursor: "pointer"
+    }
+  }, "\uD83D\uDCC5 \uB0A0\uC9DC\uBCC4 \uAE30\uB85D"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setSearch("");
       changeStatusFilter("done");
       setTab("list");
       setShowSidebar(false);
@@ -5198,7 +5279,7 @@ function App({
       fontWeight: 700,
       color: "#1a1a2e"
     }
-  }, catFilter === "all" ? "전체 목록" : cats.find(c => c.id === catFilter)?.icon + " " + cats.find(c => c.id === catFilter)?.label), catFilter !== "all" && /*#__PURE__*/React.createElement("button", {
+  }, query ? "전체 기록 검색" : cats.find(c => c.id === catFilter)?.label || "전체 기록"), !query && catFilter !== "all" && /*#__PURE__*/React.createElement("button", {
     onClick: () => setCatFilter("all"),
     style: {
       fontSize: 11,
@@ -5255,34 +5336,7 @@ function App({
       color: "inherit",
       cursor: "pointer"
     }
-  }, "\uC0C1\uD0DC \uD655\uC778")), ["list", "date", "tag"].includes(tab) && /*#__PURE__*/React.createElement("div", {
-    role: "group",
-    "aria-label": "\uC5C5\uBB34 \uC0C1\uD0DC \uD544\uD130",
-    style: {
-      display: "flex",
-      gap: 6,
-      marginBottom: 14,
-      padding: 5,
-      background: "#e6e6e1",
-      borderRadius: 12
-    }
-  }, [["active", "미완료"], ["done", "완료"], ["all", "전체"]].map(([value, label]) => /*#__PURE__*/React.createElement("button", {
-    key: value,
-    "aria-pressed": statusFilter === value,
-    onClick: () => changeStatusFilter(value),
-    style: {
-      flex: 1,
-      padding: "11px 6px",
-      border: "none",
-      borderRadius: 9,
-      background: statusFilter === value ? "#fff" : "transparent",
-      color: statusFilter === value ? value === "done" ? "#16854b" : "#1a1a2e" : "#777",
-      fontSize: 13,
-      fontWeight: 700,
-      boxShadow: statusFilter === value ? "0 1px 4px #0001" : "none",
-      cursor: "pointer"
-    }
-  }, label, " (", statusCounts[value], ")"))), tab === "list" && /*#__PURE__*/React.createElement("div", {
+  }, "\uC0C1\uD0DC \uD655\uC778")), tab === "list" && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 8,
@@ -5291,6 +5345,7 @@ function App({
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
+      minWidth: 0,
       position: "relative"
     }
   }, /*#__PURE__*/React.createElement("span", {
@@ -5304,9 +5359,14 @@ function App({
       pointerEvents: "none"
     }
   }, "\uD83D\uDD0D"), /*#__PURE__*/React.createElement("input", {
+    type: "search",
+    "aria-label": "\uC804\uCCB4 \uAE30\uB85D \uAC80\uC0C9",
     value: search,
-    onChange: e => setSearch(e.target.value),
-    placeholder: "\uAC80\uC0C9...",
+    onChange: e => {
+      setSearch(e.target.value);
+      setSelected(new Set());
+    },
+    placeholder: "\uC81C\uBAA9, \uB0B4\uC6A9, \uD0DC\uADF8 \uAC80\uC0C9",
     style: {
       width: "100%",
       padding: "10px 10px 10px 34px",
@@ -5316,6 +5376,7 @@ function App({
       boxSizing: "border-box"
     }
   })), /*#__PURE__*/React.createElement("select", {
+    "aria-label": "\uAE30\uB85D \uC815\uB82C",
     value: sortBy,
     onChange: e => setSortBy(e.target.value),
     style: {
@@ -5333,8 +5394,42 @@ function App({
     value: "date_desc"
   }, "\uCD5C\uC2E0\uC21C"), /*#__PURE__*/React.createElement("option", {
     value: "date_asc"
-  }, "\uC624\uB798\uB41C\uC21C"))), tab === "list" && (filtered.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
-    text: search ? "검색 결과가 없습니다." : `${statusLabel} 업무가 없습니다.`
+  }, "\uC624\uB798\uB41C\uC21C"))), ["list", "date", "tag"].includes(tab) && !(tab === "list" && query) && /*#__PURE__*/React.createElement("div", {
+    role: "group",
+    "aria-label": "\uAE30\uB85D \uD544\uD130",
+    style: {
+      display: "flex",
+      gap: 4,
+      marginBottom: 14,
+      padding: 5,
+      background: "#e6e6e1",
+      borderRadius: 8
+    }
+  }, statusOptions.map(([value, label]) => /*#__PURE__*/React.createElement("button", {
+    key: value,
+    "aria-pressed": statusFilter === value,
+    onClick: () => changeStatusFilter(value),
+    style: {
+      flex: 1,
+      minWidth: 0,
+      padding: "10px 2px",
+      border: "none",
+      borderRadius: 6,
+      background: statusFilter === value ? "#fff" : "transparent",
+      color: statusFilter === value ? "#1a1a2e" : "#555",
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, label, " (", statusCounts[value], ")"))), tab === "list" && query && /*#__PURE__*/React.createElement("div", {
+    role: "status",
+    style: {
+      fontSize: 12,
+      color: "#555",
+      marginBottom: 8
+    }
+  }, "\uAC80\uC0C9 \uACB0\uACFC ", filtered.length, "\uAC74"), tab === "list" && (filtered.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    text: query ? "검색 결과가 없습니다." : `${statusLabel} 기록이 없습니다.`
   }) : /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -5344,6 +5439,7 @@ function App({
   }, filtered.map(e => /*#__PURE__*/React.createElement(Card, {
     key: e.id,
     entry: e,
+    snippet: snippets.get(e.id),
     cats: cats,
     selected: selected.has(e.id),
     onSelect: toggleSelect,
@@ -5508,7 +5604,6 @@ function App({
     key: t.id,
     "aria-current": tab === t.id ? "page" : undefined,
     onClick: () => {
-      if (t.id === "date") setCalendarVisit(v => v + 1);
       setSelected(new Set());
       setTab(t.id);
     },

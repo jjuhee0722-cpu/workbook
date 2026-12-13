@@ -31,8 +31,10 @@ function PriBadge({id}) {
 // ══════════════════════════════════════════════════════════
 //  항목 카드
 // ══════════════════════════════════════════════════════════
-function Card({entry,cats,selected,onSelect,onEdit,onDelete,onToggle}) {
+function Card({entry:record,snippet,cats,selected,onSelect,onEdit,onDelete,onToggle}) {
   const [expanded,setExpanded]=useState(false);
+  const task=isTask(record);
+  const entry=task?record:{...record,done:false};
   const cat  = cats.find(c=>c.id===entry.category)||cats[0]||{color:"#888"};
   const dday = getDday(entry.deadline);
   return (
@@ -44,15 +46,17 @@ function Card({entry,cats,selected,onSelect,onEdit,onDelete,onToggle}) {
       <div style={{flex:1,minWidth:0}}>
         <div style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap",marginBottom:5}}>
           <CatBadge id={entry.category} cats={cats}/>
-          {!entry.done&&<PriBadge id={entry.priority}/>}
+          <span style={{fontSize:11,color:"#555",fontWeight:600}}>{task?"할 일":"메모"}</span>
+          {task&&!entry.done&&<PriBadge id={entry.priority}/>}
           {entry.date&&<span style={{fontSize:10,color:"#bbb"}}>{"📅 "+entry.date}</span>}
-          {entry.deadline&&!entry.done&&dday&&(
+          {task&&entry.deadline&&!entry.done&&dday&&(
             <span style={{fontSize:10,fontWeight:700,color:dday.color,background:dday.color+"22",padding:"2px 7px",borderRadius:8}}>{"🗓 "+entry.deadline+" ("+dday.label+")"}</span>
           )}
-          {entry.done&&<span style={{fontSize:10,color:"#27ae60",fontWeight:700}}>✓ 완료</span>}
+          {task&&entry.done&&<span style={{fontSize:10,color:"#27ae60",fontWeight:700}}>✓ 완료</span>}
         </div>
         <button type="button" aria-expanded={expanded} aria-controls={`task-details-${entry.id}`} onClick={()=>setExpanded(v=>!v)} style={{display:"block",width:"100%",padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit",fontSize:15,fontWeight:700,lineHeight:1.5,wordBreak:"break-word",color:entry.done?"#888":"#1a1a2e",textDecoration:entry.done?"line-through":"none"}}>{entry.title}<span style={{marginLeft:8,fontSize:11,color:"#777",fontWeight:400}}>{expanded?"▴ 접기":"▾ 펼치기"}</span></button>
-        {!expanded&&<div style={{marginTop:6,fontSize:11,color:"#999"}}>{[entry.body||entry.bodyHtml?"메모 있음":"",(entry.photos?.length||entry.photo)?`사진 ${entry.photos?.length||1}장`:"",entry.attachments?.length?`첨부 ${entry.attachments.length}개`:""].filter(Boolean).join(" · ")}</div>}
+        {!expanded&&snippet&&<p style={{marginTop:6,fontSize:13,color:"#555",lineHeight:1.5,overflowWrap:"anywhere",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{snippet.before}<mark>{snippet.match}</mark>{snippet.after}</p>}
+        {!expanded&&!snippet&&<div style={{marginTop:6,fontSize:11,color:"#777"}}>{[entry.body||entry.bodyHtml?"내용 있음":"",(entry.photos?.length||entry.photo)?`사진 ${entry.photos?.length||1}장`:"",entry.attachments?.length?`첨부 ${entry.attachments.length}개`:""].filter(Boolean).join(" · ")}</div>}
         {expanded&&<div id={`task-details-${entry.id}`} style={{borderTop:"1px solid #eee",paddingTop:10,marginTop:10}}>
         {entry.bodyHtml?<div style={{fontSize:14,color:entry.done?"#bbb":"#666",marginTop:5,whiteSpace:"pre-wrap",wordBreak:"break-word",lineHeight:1.6}} dangerouslySetInnerHTML={{__html:sanitizeMemoHtml(entry.bodyHtml)}}/>:entry.body&&<div style={{fontSize:13,color:entry.done?"#bbb":"#666",marginTop:5,whiteSpace:"pre-wrap",wordBreak:"break-word",lineHeight:1.6}}>{entry.body}</div>}
         <div style={{opacity:entry.done?0.5:1}}>
@@ -66,15 +70,15 @@ function Card({entry,cats,selected,onSelect,onEdit,onDelete,onToggle}) {
         )}
         <div style={{fontSize:10,color:"#ccc",marginTop:5}}>{fmtTs(entry.updatedAt)}</div>
         <div style={{display:"flex",gap:8,marginTop:12}}>
-          <button onClick={()=>onEdit(entry)} style={{padding:"7px 12px",border:"1px solid #ddd",borderRadius:7,background:"#fff",color:"#444",cursor:"pointer"}}>수정</button>
+          <button onClick={()=>onEdit(record)} style={{padding:"7px 12px",border:"1px solid #ddd",borderRadius:7,background:"#fff",color:"#444",cursor:"pointer"}}>수정</button>
           <button onClick={()=>onDelete(entry.id)} style={{padding:"7px 12px",border:"1px solid #fcc",borderRadius:7,background:"#fff",color:"#c0392b",cursor:"pointer"}}>삭제</button>
         </div>
         </div>}
       </div>
 
-      <div style={{display:"flex",flexDirection:"column",gap:4,flexShrink:0}}>
+      {task&&<div style={{display:"flex",flexDirection:"column",gap:4,flexShrink:0}}>
         <button onClick={()=>onToggle(entry.id)} aria-label={entry.done?"미완료로 되돌리기":"업무 완료 처리"} style={{padding:"5px 8px",border:"1px solid #ddd",borderRadius:6,background:"#fff",fontSize:11,cursor:"pointer",color:entry.done?"#888":"#16854b",minWidth:44}}>{entry.done?"↩ 미완료로":"✓ 완료"}</button>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -84,8 +88,9 @@ function Card({entry,cats,selected,onSelect,onEdit,onDelete,onToggle}) {
 // ══════════════════════════════════════════════════════════
 function SelectionBar({selected,entries,cats,onClear,onMarkDone,onMarkUndone,onDelete,barRef}) {
   const selEntries  = entries.filter(e=>selected.has(e.id));
-  const doneCount   = selEntries.filter(e=>e.done).length;
-  const undoneCount = selEntries.length - doneCount;
+  const tasks       = selEntries.filter(isTask);
+  const doneCount   = tasks.filter(e=>e.done).length;
+  const undoneCount = tasks.length - doneCount;
   const catCounts   = {};
   selEntries.forEach(e=>{ catCounts[e.category]=(catCounts[e.category]||0)+1; });
   const catSummary  = Object.entries(catCounts).map(([id,cnt])=>{ const c=cats.find(x=>x.id===id)||{icon:"◆",label:id,color:"#888"}; return {c,cnt}; });
@@ -113,7 +118,7 @@ function SelectionBar({selected,entries,cats,onClear,onMarkDone,onMarkUndone,onD
       </div>
       {/* 액션 */}
       <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-        <button disabled={!undoneCount} onClick={onMarkDone} style={{padding:"8px 12px",border:"none",borderRadius:7,background:undoneCount?"#16854b":"#59625e",color:"#fff",fontSize:12,fontWeight:700,cursor:undoneCount?"pointer":"default"}}>{undoneCount?`✓ 선택한 업무 완료 (${undoneCount})`:"✓ 이미 완료됨"}</button>
+        {tasks.length>0&&<button disabled={!undoneCount} onClick={onMarkDone} style={{padding:"8px 12px",border:"none",borderRadius:7,background:undoneCount?"#16854b":"#59625e",color:"#fff",fontSize:12,fontWeight:700,cursor:undoneCount?"pointer":"default"}}>{undoneCount?`✓ 선택한 업무 완료 (${undoneCount})`:"✓ 이미 완료됨"}</button>}
         {doneCount>0&&<button onClick={onMarkUndone} style={{padding:"8px 12px",border:"none",borderRadius:7,background:"#e67e22",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>↩ 미완료로 되돌리기 ({doneCount})</button>}
         <button onClick={()=>{if(window.confirm(selected.size+"개를 삭제하시겠습니까?"))onDelete();}} style={{padding:"6px 12px",border:"none",borderRadius:7,background:"#c0392b",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>🗑 삭제({selected.size})</button>
         <button onClick={onClear} style={{padding:"6px 10px",border:"1px solid rgba(255,255,255,0.3)",borderRadius:7,background:"transparent",color:"#ccc",fontSize:12,cursor:"pointer"}}>선택 해제</button>
@@ -271,18 +276,25 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
         </div>
         <fieldset disabled={saving} style={{border:0,minWidth:0}}>
 
+        <div role="group" aria-label="기록 유형" style={{display:"flex",gap:4,padding:4,marginBottom:12,background:"#e6e6e1",borderRadius:8}}>
+          {[["memo","메모"],["task","할 일"]].map(([kind,label])=>{
+            const active=isTask(form)===(kind==="task");
+            return <button key={kind} type="button" aria-pressed={active} onClick={()=>updateForm({kind})} style={{flex:1,padding:9,border:0,borderRadius:6,background:active?"#fff":"transparent",color:"#1a1a2e",fontWeight:700,cursor:"pointer"}}>{label}</button>;
+          })}
+        </div>
+
         <Lbl>분류</Lbl>
         <MobSelect value={form.category} onChange={v=>f("category",v)} style={{marginBottom:12}}>
           {cats.map(c=><option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
         </MobSelect>
 
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:12}}>
-          <div><Lbl>우선순위</Lbl><MobSelect value={form.priority} onChange={v=>f("priority",v)}>{PRIS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</MobSelect></div>
+          {isTask(form)&&<div><Lbl>우선순위</Lbl><MobSelect value={form.priority} onChange={v=>f("priority",v)}>{PRIS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</MobSelect></div>}
           <div><Lbl>작성 날짜</Lbl><input type="date" value={form.date} onChange={e=>f("date",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/></div>
         </div>
 
-        <Lbl>🗓 마감기한 (선택)</Lbl>
-        <input type="date" value={form.deadline||""} onChange={e=>f("deadline",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box",marginBottom:12}}/>
+        {isTask(form)&&<><Lbl>🗓 마감기한 (선택)</Lbl>
+        <input type="date" value={form.deadline||""} onChange={e=>f("deadline",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box",marginBottom:12}}/></>}
 
         <Lbl>제목 *</Lbl>
         <input value={form.title} onChange={e=>f("title",e.target.value)} placeholder="제목을 입력하세요"

@@ -8,7 +8,7 @@ const calendar=source.slice(source.indexOf('function DateView('),source.indexOf(
 let state=[],cursor=0,toggled=false,selected=false;
 const context={React:{createElement:(type,props,...children)=>({type,props:props||{},children})},
 useState(initial){const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return [state[i],value=>state[i]=typeof value==='function'?value(state[i]):value];},
-todayStr:()=> '2026-10-27',pad:n=>String(n).padStart(2,'0'),getDday:()=>null,fmtTs:String,sanitizeMemoHtml:x=>x};
+todayStr:()=> '2026-10-27',pad:n=>String(n).padStart(2,'0'),getDday:()=>null,fmtTs:String,sanitizeMemoHtml:x=>x,isTask:e=>e.kind!=='memo'};
 for(const name of ['CatBadge','PriBadge','PhotoGallery','AttachList','TagChip','Empty'])context[name]=function(){};
 runInNewContext(transform(card+calendar,{presets:['react']}).code+'\nthis.Card=Card;this.DateView=DateView;',context);
 function nodes(tree){return tree&&typeof tree==='object'?[tree,...(tree.children||[]).flat(Infinity).flatMap(nodes)]:[];}
@@ -21,6 +21,10 @@ tree=renderCard();assert.ok(nodes(tree).some(n=>n.props.dangerouslySetInnerHTML?
 nodes(tree).find(n=>n.props.type==='checkbox').props.onChange();assert.ok(selected);assert.equal(toggled,false);
 nodes(tree).find(n=>n.props['aria-label']==='업무 완료 처리').props.onClick();assert.ok(toggled);
 nodes(tree).find(n=>n.props['aria-expanded']===true).props.onClick();assert.ok(!nodes(renderCard()).some(n=>n.type===context.PhotoGallery));
+cursor=0;
+const memoCard=context.Card({...props,entry:{...task,kind:'memo'},snippet:{before:'앞 ',match:'검색어',after:' 뒤'}});
+assert.ok(nodes(memoCard).some(n=>n.type==='mark'&&n.children.includes('검색어')));
+assert.ok(!nodes(memoCard).some(n=>n.props['aria-label']==='업무 완료 처리'));
 state=[];
 function renderCalendar(){cursor=0;return context.DateView({entries:[task],cats:props.cats,selected:new Set(),onEdit(){},onSelect(){}});}
 tree=renderCalendar();assert.ok(nodes(tree).some(n=>n.props['aria-label']==='2026-10-27 업무 1건'&&n.props['aria-pressed']));

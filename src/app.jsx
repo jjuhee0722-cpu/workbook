@@ -6,8 +6,8 @@ function App({user}) {
   const [calendarVisit,setCalendarVisit]=useState(0);
   const [catFilter,  setCatFilter]  = useState("all");
   const [search,     setSearch]     = useState("");
-  const [statusFilter,setStatusFilter]=useState("active");
-  const [sortBy,     setSortBy]     = useState("priority");
+  const [statusFilter,setStatusFilter]=useState("all");
+  const [sortBy,     setSortBy]     = useState("date_desc");
   const [modal,      setModal]      = useState(null);
   const [showSidebar,setShowSidebar]= useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -227,11 +227,11 @@ function App({user}) {
     setEntries(p=>existing?p.map(e=>e.id===entry.id?entry:e):[entry,...p]);
   }
   function deleteEntry(id){if(!window.confirm("삭제하시겠습니까?"))return;markDirty();const now=Date.now();setEntries(p=>p.map(e=>e.id===id?{...e,deletedAt:now,updatedAt:now}:e));setSelected(s=>{const n=new Set(s);n.delete(id);return n;});}
-  function toggleDone(id){markDirty();setEntries(p=>p.map(e=>e.id===id?{...e,done:!e.done,updatedAt:Date.now()}:e));}
+  function toggleDone(id){markDirty();setEntries(p=>p.map(e=>e.id===id&&isTask(e)?{...e,done:!e.done,updatedAt:Date.now()}:e));}
 
   // ── 선택 ─────────────────────────────────────────────
   function toggleSelect(id){setSelected(s=>{const n=new Set(s);n.has(id)?n.delete(id):n.add(id);return n;});}
-  function markDone(val){markDirty();setEntries(p=>p.map(e=>selected.has(e.id)?{...e,done:val,updatedAt:Date.now()}:e));setSelected(new Set());}
+  function markDone(val){markDirty();setEntries(p=>p.map(e=>selected.has(e.id)&&isTask(e)?{...e,done:val,updatedAt:Date.now()}:e));setSelected(new Set());}
   function deleteSelected(){markDirty();const now=Date.now();setEntries(p=>p.map(e=>selected.has(e.id)?{...e,deletedAt:now,updatedAt:now}:e));setSelected(new Set());}
 
   // ── Supabase 수동 동기화 ─────────────────────────────
@@ -334,23 +334,42 @@ function App({user}) {
   const liveEntries=entries.filter(isLiveRecord);
   const liveContacts=contacts.filter(isLiveRecord).sort((a,b)=>(a.order??Number.MAX_SAFE_INTEGER)-(b.order??Number.MAX_SAFE_INTEGER));
   const counts={};
-  cats.forEach(c=>{counts[c.id]=liveEntries.filter(e=>e.category===c.id&&!e.done).length;});
-  const totalActive=liveEntries.filter(e=>!e.done).length;
+  cats.forEach(c=>{counts[c.id]=liveEntries.filter(e=>e.category===c.id).length;});
+  const totalActive=liveEntries.filter(e=>isTask(e)&&!e.done).length;
 
-  const statusLabel={active:"미완료",done:"완료",all:"전체"}[statusFilter];
-  const statusEntries=liveEntries.filter(e=>statusFilter==="all"||(statusFilter==="done"?!!e.done:!e.done));
+  const statusOptions=[["all","전체"],["memo","메모"],["active","미완료"],["done","완료"]];
+  const statusLabel=statusOptions.find(([value])=>value===statusFilter)[1];
+  function matchesStatus(entry, status){
+    if(status==="all") return true;
+    if(status==="memo") return !isTask(entry);
+    return isTask(entry) && !!entry.done===(status==="done");
+  }
+  const statusEntries=liveEntries.filter(e=>matchesStatus(e,statusFilter));
   const filterScope=tab==="list"?liveEntries.filter(e=>catFilter==="all"||e.category===catFilter):liveEntries;
-  const statusCounts={active:filterScope.filter(e=>!e.done).length,done:filterScope.filter(e=>e.done).length,all:filterScope.length};
+  const statusCounts=Object.fromEntries(statusOptions.map(([value])=>[value,filterScope.filter(e=>matchesStatus(e,value)).length]));
   function changeStatusFilter(value){setStatusFilter(value);setSelected(new Set());}
-  const filtered=statusEntries.filter(e=>{
-    if(catFilter!=="all"&&e.category!==catFilter) return false;
-    if(search){const q=search.toLowerCase();return e.title.toLowerCase().includes(q)||(e.body||"").toLowerCase().includes(q)||(e.tags||[]).some(t=>t.toLowerCase().includes(q));}
-    return true;
+  const query=search.trim().replace(/\s+/g," ").toLowerCase();
+  const snippets=new Map();
+  const filtered=(query?liveEntries:statusEntries).filter(e=>{
+    if(!query) return catFilter==="all"||e.category===catFilter;
+    const body=(e.body||"").replace(/\s+/g," ");
+    const index=body.toLowerCase().indexOf(query);
+    if(index>=0){
+      const start=Math.max(0,index-28);
+      const end=Math.min(body.length,index+query.length+64);
+      snippets.set(e.id,{
+        before:(start?"…":"")+body.slice(start,index),
+        match:body.slice(index,index+query.length),
+        after:body.slice(index+query.length,end)+(end<body.length?"…":""),
+      });
+    }
+    return index>=0 || [e.title,...(e.tags||[])].some(value=>(value||"").toLowerCase().includes(query));
   }).sort((a,b)=>{
-    if(a.done!==b.done) return a.done?1:-1;
-    if(!a.done){
-      if(sortBy==="date_desc") return b.updatedAt-a.updatedAt;
-      if(sortBy==="date_asc")  return a.updatedAt-b.updatedAt;
+    if(sortBy==="date_desc") return b.updatedAt-a.updatedAt;
+    if(sortBy==="date_asc") return a.updatedAt-b.updatedAt;
+    const aActive=isTask(a)&&!a.done, bActive=isTask(b)&&!b.done;
+    if(aActive!==bActive) return aActive?-1:1;
+    if(aActive){
       // 마감기한 임박 우선 → 마감기한 없으면 뒤로
       const aHas=!!a.deadline, bHas=!!b.deadline;
       if(aHas&&bHas){ const dc=a.deadline.localeCompare(b.deadline); if(dc!==0) return dc; }
@@ -364,7 +383,7 @@ function App({user}) {
     return b.updatedAt-a.updatedAt;
   });
 
-  const blankForm=()=>({category:catFilter!=="all"?catFilter:(cats[0]?.id||"task"),title:"",body:"",priority:"mid",date:todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
+  const blankForm=()=>({kind:"memo",category:!query&&catFilter!=="all"?catFilter:(cats[0]?.id||"task"),title:"",body:"",priority:"mid",date:todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
   const selActive = selected.size>0;
   const selBarRef  = useRef(null);
   const diagRows = [
@@ -436,7 +455,7 @@ function App({user}) {
             <div style={{padding:"12px 14px 8px",fontSize:11,color:"#555",fontWeight:700}}>📋 분류로 바로가기</div>
             <div style={{padding:"0 14px 10px",fontSize:11,color:"#aaa",lineHeight:1.5}}>탭을 누르면 해당 분류만 표시됩니다</div>
             {[{id:"all",label:"전체",icon:"◈",color:"#34495e"},...cats].map(cat=>(
-              <button key={cat.id} onClick={()=>{setCatFilter(cat.id);setSelected(new Set());setTab("list");setShowSidebar(false);}} style={{width:"100%",textAlign:"left",padding:"11px 16px",border:"none",background:catFilter===cat.id&&tab==="list"?colorToBg(cat.color):"transparent",borderLeft:catFilter===cat.id&&tab==="list"?"3px solid "+cat.color:"3px solid transparent",cursor:"pointer",display:"flex",alignItems:"center",gap:8,fontSize:14,color:catFilter===cat.id&&tab==="list"?cat.color:"#444",fontWeight:catFilter===cat.id&&tab==="list"?700:400}}>
+              <button key={cat.id} onClick={()=>{setSearch("");setCatFilter(cat.id);setSelected(new Set());setTab("list");setShowSidebar(false);}} style={{width:"100%",textAlign:"left",padding:"11px 16px",border:"none",background:catFilter===cat.id&&tab==="list"?colorToBg(cat.color):"transparent",borderLeft:catFilter===cat.id&&tab==="list"?"3px solid "+cat.color:"3px solid transparent",cursor:"pointer",display:"flex",alignItems:"center",gap:8,fontSize:14,color:catFilter===cat.id&&tab==="list"?cat.color:"#444",fontWeight:catFilter===cat.id&&tab==="list"?700:400}}>
                 <span>{cat.icon}</span><span style={{flex:1}}>{cat.label}</span>
                 {cat.id!=="all"&&counts[cat.id]>0&&<span style={{background:cat.color,color:"#fff",borderRadius:10,padding:"1px 6px",fontSize:11,fontWeight:700}}>{counts[cat.id]}</span>}
               </button>
@@ -447,7 +466,8 @@ function App({user}) {
                 {storageGet(LS, PW_KEY)?'🔑 비밀번호 변경':'🔒 비밀번호 설정'}
               </button>
               <button onClick={()=>{setShowDiag(true);setShowSidebar(false);}} style={{width:"100%",padding:"10px",border:"1px dashed #b8d8ff",borderRadius:8,background:"#f7fbff",fontSize:13,cursor:"pointer",color:"#2980b9",fontWeight:700}}>🩺 동기화 진단</button>
-              <button onClick={()=>{changeStatusFilter("done");setTab("list");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>✓ 완료한 업무 보기</button>
+              <button onClick={()=>{setCalendarVisit(v=>v+1);changeStatusFilter("all");setTab("date");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#444",cursor:"pointer"}}>📅 날짜별 기록</button>
+              <button onClick={()=>{setSearch("");changeStatusFilter("done");setTab("list");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>✓ 완료한 업무 보기</button>
               <button onClick={()=>{exportXLSX(liveEntries,cats,liveContacts);setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>📊 전체 데이터 엑셀 내보내기</button>
               <button onClick={()=>{if(localDirtyRef.current){alert("저장 대기 중인 변경이 있습니다. 동기화를 완료한 뒤 로그아웃해 주세요.");return;}sb.auth.signOut();}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#666",cursor:"pointer"}}>로그아웃</button>
             </div>
@@ -459,9 +479,9 @@ function App({user}) {
       <div style={{background:"#fff",borderBottom:"1px solid #e0e0da",padding:"10px 16px",display:"flex",alignItems:"center",gap:8}}>
         {tab==="list" && <>
           <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>
-            {catFilter==="all" ? "전체 목록" : (cats.find(c=>c.id===catFilter)?.icon+" "+cats.find(c=>c.id===catFilter)?.label)}
+            {query ? "전체 기록 검색" : (cats.find(c=>c.id===catFilter)?.label||"전체 기록")}
           </span>
-          {catFilter!=="all" && <button onClick={()=>setCatFilter("all")} style={{fontSize:11,color:"#999",background:"none",border:"none",cursor:"pointer",padding:"2px 6px"}}>✕ 전체보기</button>}
+          {!query&&catFilter!=="all" && <button onClick={()=>setCatFilter("all")} style={{fontSize:11,color:"#999",background:"none",border:"none",cursor:"pointer",padding:"2px 6px"}}>✕ 전체보기</button>}
         </>}
         {tab==="date"    && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>📅 날짜별</span>}
         {tab==="tag"     && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>🏷️ 태그별</span>}
@@ -472,24 +492,25 @@ function App({user}) {
       {/* 콘텐츠 */}
       <div style={{padding:"16px 14px calc(96px + env(safe-area-inset-bottom))",maxWidth:760,margin:"0 auto"}}>
         {(syncStatus==="error"||syncStatus==="offline")&&<div role="status" style={{marginBottom:14,padding:12,border:"1px solid #e8c5b6",borderRadius:10,background:"#fff5ef",color:"#8b4123",fontSize:12,lineHeight:1.6}}>{syncStatus==="offline"?"오프라인입니다. 변경 내용은 이 기기에 보관되며 연결 후 동기화합니다.":"클라우드 동기화를 완료하지 못했습니다. 진단에서 오류를 확인하고 다시 시도해 주세요."}<button onClick={()=>setShowDiag(true)} style={{marginLeft:8,padding:6,border:0,background:"transparent",textDecoration:"underline",color:"inherit",cursor:"pointer"}}>상태 확인</button></div>}
-        {["list","date","tag"].includes(tab)&&<div role="group" aria-label="업무 상태 필터" style={{display:"flex",gap:6,marginBottom:14,padding:5,background:"#e6e6e1",borderRadius:12}}>
-          {[["active","미완료"],["done","완료"],["all","전체"]].map(([value,label])=><button key={value} aria-pressed={statusFilter===value} onClick={()=>changeStatusFilter(value)} style={{flex:1,padding:"11px 6px",border:"none",borderRadius:9,background:statusFilter===value?"#fff":"transparent",color:statusFilter===value?(value==="done"?"#16854b":"#1a1a2e"):"#777",fontSize:13,fontWeight:700,boxShadow:statusFilter===value?"0 1px 4px #0001":"none",cursor:"pointer"}}>{label} ({statusCounts[value]})</button>)}
-        </div>}
         {tab==="list"&&(
           <div style={{display:"flex",gap:8,marginBottom:12}}>
-            <div style={{flex:1,position:"relative"}}>
+            <div style={{flex:1,minWidth:0,position:"relative"}}>
               <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",color:"#aaa",fontSize:14,pointerEvents:"none"}}>🔍</span>
-              <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="검색..." style={{width:"100%",padding:"10px 10px 10px 34px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/>
+              <input type="search" aria-label="전체 기록 검색" value={search} onChange={e=>{setSearch(e.target.value);setSelected(new Set());}} placeholder="제목, 내용, 태그 검색" style={{width:"100%",padding:"10px 10px 10px 34px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/>
             </div>
-            <select value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:12,background:"#fff",color:"#555",flexShrink:0}}>
+            <select aria-label="기록 정렬" value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:12,background:"#fff",color:"#555",flexShrink:0}}>
               <option value="priority">마감임박순</option>
               <option value="date_desc">최신순</option>
               <option value="date_asc">오래된순</option>
             </select>
           </div>
         )}
+        {["list","date","tag"].includes(tab)&&!(tab==="list"&&query)&&<div role="group" aria-label="기록 필터" style={{display:"flex",gap:4,marginBottom:14,padding:5,background:"#e6e6e1",borderRadius:8}}>
+          {statusOptions.map(([value,label])=><button key={value} aria-pressed={statusFilter===value} onClick={()=>changeStatusFilter(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:statusFilter===value?"#fff":"transparent",color:statusFilter===value?"#1a1a2e":"#555",fontSize:12,fontWeight:700,cursor:"pointer"}}>{label} ({statusCounts[value]})</button>)}
+        </div>}
+        {tab==="list"&&query&&<div role="status" style={{fontSize:12,color:"#555",marginBottom:8}}>검색 결과 {filtered.length}건</div>}
 
-        {tab==="list"&&(filtered.length===0?<Empty text={search?"검색 결과가 없습니다.":`${statusLabel} 업무가 없습니다.`}/>:<div style={{display:"flex",flexDirection:"column",gap:8}}>{filtered.map(e=><Card key={e.id} entry={e} cats={cats} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>)}</div>)}
+        {tab==="list"&&(filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":`${statusLabel} 기록이 없습니다.`}/>:<div style={{display:"flex",flexDirection:"column",gap:8}}>{filtered.map(e=><Card key={e.id} entry={e} snippet={snippets.get(e.id)} cats={cats} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>)}</div>)}
         {tab==="date"   &&<DateView key={calendarVisit} entries={statusEntries} statusLabel={statusLabel} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
         {tab==="tag"    &&<TagView  entries={statusEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
         {tab==="contact"&&<ContactTab contacts={liveContacts} onSave={saveContacts} onForceSave={forceSaveContacts}/>}
@@ -526,7 +547,7 @@ function App({user}) {
       {/* ── 하단 네비게이션 바 ── */}
       <nav aria-label="주요 화면" style={{position:"fixed",bottom:0,left:0,right:0,zIndex:190,background:"#fff",borderTop:"1px solid #e0e0da",display:"flex",alignItems:"stretch",paddingBottom:"env(safe-area-inset-bottom)",boxShadow:"0 -2px 12px rgba(0,0,0,0.08)"}}>
         {NAV_TABS.map(t=>(
-          <button key={t.id} aria-current={tab===t.id?"page":undefined} onClick={()=>{if(t.id==="date")setCalendarVisit(v=>v+1);setSelected(new Set());setTab(t.id);}}
+          <button key={t.id} aria-current={tab===t.id?"page":undefined} onClick={()=>{setSelected(new Set());setTab(t.id);}}
             style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"8px 2px 10px",border:"none",background:"none",cursor:"pointer",
               color:tab===t.id?"#1a1a2e":"#aaa",
               borderTop:tab===t.id?"2.5px solid #1a1a2e":"2.5px solid transparent",

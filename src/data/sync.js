@@ -154,11 +154,12 @@ const colorToBg     = c => c + "18";
 const PRIS      = [{ id:"high",label:"긴급",color:"#c0392b"},{id:"mid",label:"보통",color:"#e67e22"},{id:"low",label:"낮음",color:"#7f8c8d"}];
 // 하단 네비 탭
 const NAV_TABS = [
-  {id:"list",    label:"업무",    icon:"📋"},
-  {id:"date",    label:"날짜별",  icon:"📅"},
+  {id:"list",    label:"기록",    icon:"📋"},
   {id:"tag",     label:"태그별",  icon:"🏷️"},
   {id:"contact", label:"담당자",  icon:"👤"},
 ];
+
+const isTask = entry => entry.kind !== "memo";
 
 // ── 유틸 ─────────────────────────────────────────────────
 const pad      = n => String(n).padStart(2,"0");
@@ -420,13 +421,13 @@ function exportXLSX(entries, cats, contacts) {
   const wb = XLSX_LIB.utils.book_new();
   // 항목 시트
   const eRows = entries.map(e=>({
-    분류:getCat(e.category).label, 우선순위:getPri(e.priority).label,
-    날짜:e.date, 마감기한:e.deadline||"", 제목:e.title, 내용:e.body||"",
-    태그:(e.tags||[]).join(", "), 완료:e.done?"완료":"미완료",
+    유형:isTask(e)?"할 일":"메모", 분류:getCat(e.category).label, 우선순위:isTask(e)?getPri(e.priority).label:"",
+    날짜:e.date, 마감기한:isTask(e)?e.deadline||"":"", 제목:e.title, 내용:e.body||"",
+    태그:(e.tags||[]).join(", "), 완료:isTask(e)?(e.done?"완료":"미완료"):"",
     등록일시:fmtTs(e.createdAt), 수정일시:fmtTs(e.updatedAt),
   }));
   const ws1 = XLSX_LIB.utils.json_to_sheet(eRows);
-  ws1["!cols"]=[14,9,12,12,30,40,20,7,18,18].map(w=>({wch:w}));
+  ws1["!cols"]=[8,14,9,12,12,30,40,20,7,18,18].map(w=>({wch:w}));
   XLSX_LIB.utils.book_append_sheet(wb,ws1,"업무 항목");
   // 담당자 시트
   const cRows = contacts.map(c=>({ 회사:c.company||"", 직함:c.title||"", 성함:c.name||"", 업무:c.role||"", 연락처:c.phone||"", 이메일:c.email||"", 메모:c.memo||"" }));

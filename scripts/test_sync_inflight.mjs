@@ -14,7 +14,7 @@ useRef(initial){const i=refCursor++;return refs[i]||(refs[i]={current:initial});
 useCallback:fn=>fn,
 useEffect(fn){if(/dataRef\.current\s*=\s*\{\s*entries/.test(String(fn)))dataEffect=fn;},
 DEFAULT_CATS:[{id:'task',label:'원래 분류',color:'#123456'}],SS:null,LS:null,PW_SESSION:'s',PW_KEY:'p',storageGet:()=>null,
-isLiveRecord:e=>!e.deletedAt,navigator:{onLine:true},NAV_TABS:[],colorToBg:c=>c+'18',fmtTs:String,
+isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},NAV_TABS:[],colorToBg:c=>c+'18',fmtTs:String,
 withSyncLock:fn=>fn(),withRetry:fn=>fn(),migrateEntry:e=>e,migrateContact:e=>e,
 mergeRecords:local=>local,sameRecords:()=>true,
 async sbPullRows(){return {entries:[],contacts:[],cats:context.DEFAULT_CATS};},

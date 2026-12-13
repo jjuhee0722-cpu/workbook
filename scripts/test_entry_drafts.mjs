@@ -23,11 +23,12 @@ const context={
   storageSet:(_,key,value)=>{storage.set(key,value);return true;},
   storageRemove:(_,key)=>storage.delete(key),
   window:{confirm:()=>true},
+  isTask:entry=>entry.kind!=="memo",
   MobSelect(){}, Lbl(){}, MemoEditor(){}, TagChip(){},
   PRIS:[],
 };
 runInNewContext(transform(editor,{presets:[["react",{runtime:"classic"}]]}).code+"\nthis.EntryModal=EntryModal",context);
-const blank={title:"",body:"",tags:[],photos:[],attachments:[]};
+const blank={kind:"memo",title:"",body:"",tags:[],photos:[],attachments:[]};
 function render(userId="first", initial=blank){
   cursor=0;
   return context.EntryModal({initial,userId,cats:[],onClose:()=>closed++,async onSubmit(form){
@@ -42,6 +43,8 @@ const title=tree=>nodes(tree).find(n=>n.props.placeholder==="제목을 입력하
 const memo=tree=>nodes(tree).find(n=>n.type===context.MemoEditor);
 const button=(tree,label)=>nodes(tree).find(n=>n.type==="button"&&n.children.includes(label));
 let tree=render();
+assert.equal(button(tree,"메모").props["aria-pressed"],true);
+button(tree,"할 일").props.onClick();
 assert.equal(tree.props.onClick,undefined);
 title(tree).props.onChange({target:{value:"작성 중"}});
 memo(tree).props.onChange({body:"본문",bodyHtml:"<b>본문</b>"});
@@ -55,6 +58,7 @@ assert.equal(title(render("first",{...blank,id:"existing",title:"기존"})).prop
 state=[];
 tree=render();
 assert.equal(title(tree).props.value,"작성 중");
+assert.equal(button(tree,"할 일").props["aria-pressed"],true);
 assert.equal(memo(tree).props.initial.bodyHtml,"<b>본문</b>");
 await button(tree,"저장").props.onClick();
 assert.equal(closed,1);
