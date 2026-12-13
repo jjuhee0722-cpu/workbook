@@ -147,7 +147,7 @@ function sanitizeMemoHtml(html) {
   return output.innerHTML;
 }
 
-function MemoEditor({initial,onChange}) {
+function MemoEditor({initial,onChange,disabled}) {
   const editor=useRef(null);
   const selection=useRef(null);
   useEffect(()=>{
@@ -185,7 +185,7 @@ function MemoEditor({initial,onChange}) {
       {[['기본','#666666'],['빨강','#c0392b'],['파랑','#2980b9'],['초록','#16854b'],['보라','#8e44ad']].map(([label,color])=><button key={color} type="button" aria-label={label+" 글씨"} title={label} onMouseDown={e=>e.preventDefault()} onClick={()=>format("foreColor",color)} style={{...buttonStyle,padding:8}}><span style={{display:"block",width:16,height:16,borderRadius:"50%",background:color}}/></button>)}
       <button type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>format("removeFormat")} style={buttonStyle}>서식 지우기</button>
     </div>
-    <div ref={editor} contentEditable suppressContentEditableWarning role="textbox" aria-label="메모 내용" aria-multiline="true" onInput={emit} onBlur={emit}
+    <div ref={editor} contentEditable={!disabled} suppressContentEditableWarning role="textbox" aria-label="메모 내용" aria-multiline="true" onInput={emit}
       onPaste={e=>{e.preventDefault();document.execCommand("insertText",false,e.clipboardData.getData("text/plain"));emit();}}
       onDrop={e=>e.preventDefault()}
       style={{width:"100%",padding:10,border:"1px solid #ddd",borderTop:0,borderRadius:"0 0 8px 8px",fontSize:14,minHeight:160,lineHeight:1.7,whiteSpace:"pre-wrap",overflowWrap:"anywhere",outlineOffset:2}}/>
@@ -193,22 +193,83 @@ function MemoEditor({initial,onChange}) {
   </div>;
 }
 
-function EntryModal({initial,cats,onSubmit,onCancel}) {
-  const [form,setForm]         = useState({...initial, photos:initial.photos||(initial.photo?[initial.photo]:[]), attachments:initial.attachments||[]});
-  const [tagInput,setTagInput] = useState("");
+function readEntryDraft(key) {
+  try {
+    const draft=JSON.parse(storageGet(LS,key));
+    return draft?.version===1 && typeof draft.form?.title==="string" && typeof draft.tagInput==="string" ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+function EntryModal({initial,userId,cats,onSubmit,onClose}) {
+  const draftKey=JSON.stringify(["wb_entry_draft",userId,initial.id??null]);
+  const [restored]=useState(()=>readEntryDraft(draftKey));
+  const [form,setForm]=useState(()=>restored?.form ?? {...initial, photos:initial.photos||(initial.photo?[initial.photo]:[]), attachments:initial.attachments||[]});
+  const [tagInput,setTagInput]=useState(restored?.tagInput ?? "");
+  const [draftStatus,setDraftStatus]=useState(restored?"restored":"");
+  const [saving,setSaving]=useState(false);
+  const [saveError,setSaveError]=useState("");
   const [uploading,setUploading] = useState(false);
+  const latest=useRef({form,tagInput});
+  const storedDraft=useRef(storageGet(LS,draftKey));
   const photoRef = useRef(null);
   const fileRef  = useRef(null);
-  const f=(k,v)=>setForm(p=>({...p,[k]:v}));
-  const addTag=()=>{const t=tagInput.trim().replace(/^#/,"");if(!t||(form.tags||[]).includes(t)){setTagInput("");return;}f("tags",[...(form.tags||[]),t]);setTagInput("");};
-  async function addPhotos(files){ setUploading(true); try{ const arr=await Promise.all(Array.from(files).map(uploadPhoto)); setForm(p=>({...p,photos:[...(p.photos||[]),...arr]})); } catch(e){ alert("사진 업로드 실패: "+(e?.message||e)); } finally{ setUploading(false); } }
-  async function addFiles(files){ setUploading(true); try{ const atts=await Promise.all(Array.from(files).map(uploadAttachment)); setForm(p=>({...p,attachments:[...(p.attachments||[]),...atts]})); } catch(e){ alert("첨부 업로드 실패: "+(e?.message||e)); } finally{ setUploading(false); } }
+  function updateDraft(nextForm, nextTagInput=latest.current.tagInput) {
+    const draft={version:1,form:nextForm,tagInput:nextTagInput};
+    latest.current=draft;
+    setForm(nextForm);
+    setTagInput(nextTagInput);
+    // Persist on input so closing the tab does not depend on a timer or unload event.
+    const serialized=JSON.stringify(draft);
+    const saved=storageGet(LS,draftKey)===storedDraft.current && storageSet(LS,draftKey,serialized);
+    if(saved) storedDraft.current=serialized;
+    setDraftStatus(saved?"saved":"error");
+  }
+  const updateForm=changes=>updateDraft({...latest.current.form,...changes});
+  const f=(k,v)=>updateForm({[k]:v});
+  function clearDraft() {
+    if(storageGet(LS,draftKey)===storedDraft.current) storageRemove(LS,draftKey);
+  }
+  function closeEditor() {
+    if(draftStatus==="error" && !window.confirm("임시저장하지 못한 변경이 있습니다. 작성창을 닫을까요?")) return;
+    onClose();
+  }
+  function withPendingTag(current, input) {
+    const tag=input.trim().replace(/^#/,"").trim();
+    const tags=current.tags||[];
+    return tag&&!tags.includes(tag)?{...current,tags:[...tags,tag]}:current;
+  }
+  async function saveEntry() {
+    if(saving||uploading||!latest.current.form.title.trim()) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await onSubmit(withPendingTag(latest.current.form,latest.current.tagInput));
+      clearDraft();
+      onClose();
+    } catch(error) {
+      setSaveError(error?.message || "저장하지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  const addTag=()=>{
+    const {form:current,tagInput:input}=latest.current;
+    updateDraft(withPendingTag(current,input),"");
+  };
+  async function addPhotos(files){ setUploading(true); try{ const arr=await Promise.all(Array.from(files).map(uploadPhoto)); f("photos",[...(latest.current.form.photos||[]),...arr]); } catch(e){ alert("사진 업로드 실패: "+(e?.message||e)); } finally{ setUploading(false); } }
+  async function addFiles(files){ setUploading(true); try{ const atts=await Promise.all(Array.from(files).map(uploadAttachment)); f("attachments",[...(latest.current.form.attachments||[]),...atts]); } catch(e){ alert("첨부 업로드 실패: "+(e?.message||e)); } finally{ setUploading(false); } }
 
   return (
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:300,display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={onCancel}>
-      <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:"16px 16px 0 0",padding:"20px 18px 36px",width:"100%",maxWidth:600,maxHeight:"92vh",overflowY:"auto",boxSizing:"border-box"}}>
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:300,display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
+      <div role="dialog" aria-modal="true" aria-labelledby="entry-editor-title" style={{background:"#fff",borderRadius:"16px 16px 0 0",padding:"20px 18px 36px",width:"100%",maxWidth:600,maxHeight:"92vh",overflowY:"auto",boxSizing:"border-box"}}>
         <div style={{width:40,height:4,background:"#ddd",borderRadius:2,margin:"0 auto 16px"}}/>
-        <div style={{fontWeight:700,fontSize:16,color:"#1a1a2e",marginBottom:16}}>{initial.id?"항목 수정":"새 항목 추가"}</div>
+        <div id="entry-editor-title" style={{fontWeight:700,fontSize:16,color:"#1a1a2e",marginBottom:8}}>{initial.id?"항목 수정":"새 항목 추가"}</div>
+        <div role="status" style={{minHeight:20,marginBottom:8,fontSize:12,color:draftStatus==="error"?"#c0392b":"#555"}}>
+          {draftStatus==="restored"?"이 기기의 초안을 복원했습니다.":draftStatus==="saved"?"이 기기에 임시저장됨":draftStatus==="error"?"임시저장 실패. 창을 닫기 전에 내용을 복사하거나 저장해 주세요.":""}
+        </div>
+        <fieldset disabled={saving} style={{border:0,minWidth:0}}>
 
         <Lbl>분류</Lbl>
         <MobSelect value={form.category} onChange={v=>f("category",v)} style={{marginBottom:12}}>
@@ -228,7 +289,7 @@ function EntryModal({initial,cats,onSubmit,onCancel}) {
           style={{width:"100%",padding:"11px 10px",border:"1px solid #ddd",borderRadius:8,fontSize:15,boxSizing:"border-box",marginBottom:12}}/>
 
         <Lbl>내용</Lbl>
-        <MemoEditor initial={initial} onChange={value=>setForm(p=>({...p,...value}))}/>
+        <MemoEditor initial={restored?.form ?? initial} onChange={updateForm} disabled={saving}/>
 
         <Lbl>📷 사진 (여러 장 가능)</Lbl>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10,alignItems:"flex-start"}}>
@@ -265,14 +326,17 @@ function EntryModal({initial,cats,onSubmit,onCancel}) {
         <Lbl>태그</Lbl>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{(form.tags||[]).map(t=><TagChip key={t} tag={t} onRemove={()=>f("tags",form.tags.filter(x=>x!==t))}/>)}</div>
         <div style={{display:"flex",gap:6,marginBottom:20}}>
-          <input value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();addTag();}}} placeholder="#태그 입력 후 Enter" style={{flex:1,padding:"10px",border:"1px solid #ddd",borderRadius:8,fontSize:14}}/>
+          <input value={tagInput} onChange={e=>updateDraft(latest.current.form,e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();addTag();}}} placeholder="#태그 입력 후 Enter" style={{flex:1,minWidth:0,padding:"10px",border:"1px solid #ddd",borderRadius:8,fontSize:14}}/>
           <button onClick={addTag} style={{padding:"10px 14px",border:"1px solid #ddd",borderRadius:8,background:"#fff",fontSize:13,cursor:"pointer"}}>추가</button>
         </div>
 
-        <div style={{display:"flex",gap:10}}>
-          <button onClick={onCancel} style={{flex:1,padding:"13px",border:"1px solid #ddd",borderRadius:10,background:"#fff",fontSize:15,cursor:"pointer",color:"#555"}}>취소</button>
-          <button onClick={()=>{if(form.title.trim())onSubmit(form);}} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{initial.id?"수정 완료":"저장"}</button>
+        {saveError&&<p role="alert" style={{fontSize:13,color:"#c0392b",marginBottom:8}}>{saveError}</p>}
+        <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
+          {draftStatus&&<button type="button" disabled={uploading} onClick={()=>{if(window.confirm("작성 중인 초안을 삭제할까요?")){clearDraft();onClose();}}} style={{padding:"10px",border:0,background:"transparent",color:"#a3281e",cursor:"pointer"}}>초안 삭제</button>}
+          <button onClick={closeEditor} disabled={uploading} style={{flex:1,padding:"13px",border:"1px solid #ddd",borderRadius:10,background:"#fff",fontSize:15,cursor:"pointer",color:"#555"}}>닫기</button>
+          <button onClick={saveEntry} disabled={uploading||!form.title.trim()} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{saving?"저장 중…":initial.id?"수정 완료":"저장"}</button>
         </div>
+        </fieldset>
       </div>
     </div>
   );

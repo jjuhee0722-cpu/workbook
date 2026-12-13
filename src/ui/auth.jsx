@@ -184,7 +184,7 @@ function AuthGate() {
 
   if(!ready) return <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh",color:"#888"}}>로그인 상태 확인 중...</div>;
   if(!sb) return <div style={{padding:24,color:"#c0392b"}}>Supabase 연결을 초기화하지 못했습니다.</div>;
-  if(session?.user&&mode!=="recovery") return <App user={session.user}/>;
+  if(session?.user&&mode!=="recovery") return <App key={session.user.id} user={session.user}/>;
 
   return (
     <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#f2f2ef",padding:20,fontFamily:"'Noto Sans KR','Apple SD Gothic Neo',sans-serif"}}>

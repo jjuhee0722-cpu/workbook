@@ -215,12 +215,16 @@ function App({user}) {
   const openEdit = (e) => setModal({entry:e});
   const closeModal=()  => setModal(null);
 
-  function submitForm(form) {
-    markDirty();
+  async function submitForm(form) {
+    const existing=modal.entry && dataRef.current.entries.find(entry=>entry.id===modal.entry.id);
+    if(modal.entry && (!existing || existing.deletedAt)) {
+      throw new Error("다른 기기에서 삭제된 항목입니다. 초안의 내용을 새 항목으로 옮겨 주세요.");
+    }
     const now=Date.now();
-    if(modal.entry) setEntries(p=>p.map(e=>e.id===modal.entry.id?{...form,id:modal.entry.id,createdAt:modal.entry.createdAt,updatedAt:now,deletedAt:0}:e));
-    else            setEntries(p=>[{...form,id:uid(),createdAt:now,updatedAt:now,deletedAt:0},...p]);
-    closeModal();
+    const entry={...form,id:existing?.id||uid(),createdAt:existing?.createdAt||now,updatedAt:now,deletedAt:0};
+    await idbPut(STORES.entries,entry);
+    markDirty();
+    setEntries(p=>existing?p.map(e=>e.id===entry.id?entry:e):[entry,...p]);
   }
   function deleteEntry(id){if(!window.confirm("삭제하시겠습니까?"))return;markDirty();const now=Date.now();setEntries(p=>p.map(e=>e.id===id?{...e,deletedAt:now,updatedAt:now}:e));setSelected(s=>{const n=new Set(s);n.delete(id);return n;});}
   function toggleDone(id){markDirty();setEntries(p=>p.map(e=>e.id===id?{...e,done:!e.done,updatedAt:Date.now()}:e));}
@@ -492,7 +496,7 @@ function App({user}) {
       </div>
 
       {/* 모달들 */}
-      {modal&&<EntryModal initial={modal.entry||blankForm()} cats={cats} onSubmit={submitForm} onCancel={closeModal}/>}
+      {modal&&<EntryModal initial={modal.entry||blankForm()} userId={user.id} cats={cats} onSubmit={submitForm} onClose={closeModal}/>}
       {showCatMgr&&<CatManageModal cats={cats} onSave={saveCatsWithMigrate} onClose={()=>setShowCatMgr(false)}/>}
       {showPwModal&&<PasswordModal onClose={()=>setShowPwModal(false)}/>}
       {showDiag&&(

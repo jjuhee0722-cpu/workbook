@@ -34,12 +34,16 @@ async function idbGetAll(store) {
 
 async function idbPut(store, obj) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx  = db.transaction(store, "readwrite");
-    const req = tx.objectStore(store).put(obj);
-    req.onsuccess = () => resolve();
-    req.onerror   = e => reject(e.target.error);
-  });
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(store, "readwrite");
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB transaction aborted"));
+      tx.objectStore(store).put(obj);
+    });
+  } finally {
+    db.close();
+  }
 }
 
 async function idbDelete(store, id) {

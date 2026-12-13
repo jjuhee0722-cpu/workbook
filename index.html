@@ -81,12 +81,16 @@ async function idbGetAll(store) {
 }
 async function idbPut(store, obj) {
   const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, "readwrite");
-    const req = tx.objectStore(store).put(obj);
-    req.onsuccess = () => resolve();
-    req.onerror = e => reject(e.target.error);
-  });
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(store, "readwrite");
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB transaction aborted"));
+      tx.objectStore(store).put(obj);
+    });
+  } finally {
+    db.close();
+  }
 }
 async function idbDelete(store, id) {
   const db = await openDB();
@@ -229,7 +233,8 @@ function storageGet(store, key) {
 }
 function storageSet(store, key, value) {
   try {
-    store && store.setItem(key, value);
+    if (!store) return false;
+    store.setItem(key, value);
     return true;
   } catch {
     return false;
@@ -1293,7 +1298,8 @@ function sanitizeMemoHtml(html) {
 }
 function MemoEditor({
   initial,
-  onChange
+  onChange,
+  disabled
 }) {
   const editor = useRef(null);
   const selection = useRef(null);
@@ -1403,13 +1409,12 @@ function MemoEditor({
     style: buttonStyle
   }, "\uC11C\uC2DD \uC9C0\uC6B0\uAE30")), /*#__PURE__*/React.createElement("div", {
     ref: editor,
-    contentEditable: true,
+    contentEditable: !disabled,
     suppressContentEditableWarning: true,
     role: "textbox",
     "aria-label": "\uBA54\uBAA8 \uB0B4\uC6A9",
     "aria-multiline": "true",
     onInput: emit,
-    onBlur: emit,
     onPaste: e => {
       e.preventDefault();
       document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
@@ -1437,42 +1442,103 @@ function MemoEditor({
     }
   }, "\uBB38\uC7A5\uC744 \uC120\uD0DD\uD55C \uB4A4 \uD06C\uAE30\xB7\uAD75\uAE30\xB7\uC0C9\uC0C1\uC744 \uC9C0\uC815\uD558\uC138\uC694."));
 }
+function readEntryDraft(key) {
+  try {
+    const draft = JSON.parse(storageGet(LS, key));
+    return draft?.version === 1 && typeof draft.form?.title === "string" && typeof draft.tagInput === "string" ? draft : null;
+  } catch {
+    return null;
+  }
+}
 function EntryModal({
   initial,
+  userId,
   cats,
   onSubmit,
-  onCancel
+  onClose
 }) {
-  const [form, setForm] = useState({
+  const draftKey = JSON.stringify(["wb_entry_draft", userId, initial.id ?? null]);
+  const [restored] = useState(() => readEntryDraft(draftKey));
+  const [form, setForm] = useState(() => restored?.form ?? {
     ...initial,
     photos: initial.photos || (initial.photo ? [initial.photo] : []),
     attachments: initial.attachments || []
   });
-  const [tagInput, setTagInput] = useState("");
+  const [tagInput, setTagInput] = useState(restored?.tagInput ?? "");
+  const [draftStatus, setDraftStatus] = useState(restored ? "restored" : "");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const latest = useRef({
+    form,
+    tagInput
+  });
+  const storedDraft = useRef(storageGet(LS, draftKey));
   const photoRef = useRef(null);
   const fileRef = useRef(null);
-  const f = (k, v) => setForm(p => ({
-    ...p,
+  function updateDraft(nextForm, nextTagInput = latest.current.tagInput) {
+    const draft = {
+      version: 1,
+      form: nextForm,
+      tagInput: nextTagInput
+    };
+    latest.current = draft;
+    setForm(nextForm);
+    setTagInput(nextTagInput);
+    // Persist on input so closing the tab does not depend on a timer or unload event.
+    const serialized = JSON.stringify(draft);
+    const saved = storageGet(LS, draftKey) === storedDraft.current && storageSet(LS, draftKey, serialized);
+    if (saved) storedDraft.current = serialized;
+    setDraftStatus(saved ? "saved" : "error");
+  }
+  const updateForm = changes => updateDraft({
+    ...latest.current.form,
+    ...changes
+  });
+  const f = (k, v) => updateForm({
     [k]: v
-  }));
-  const addTag = () => {
-    const t = tagInput.trim().replace(/^#/, "");
-    if (!t || (form.tags || []).includes(t)) {
-      setTagInput("");
-      return;
+  });
+  function clearDraft() {
+    if (storageGet(LS, draftKey) === storedDraft.current) storageRemove(LS, draftKey);
+  }
+  function closeEditor() {
+    if (draftStatus === "error" && !window.confirm("임시저장하지 못한 변경이 있습니다. 작성창을 닫을까요?")) return;
+    onClose();
+  }
+  function withPendingTag(current, input) {
+    const tag = input.trim().replace(/^#/, "").trim();
+    const tags = current.tags || [];
+    return tag && !tags.includes(tag) ? {
+      ...current,
+      tags: [...tags, tag]
+    } : current;
+  }
+  async function saveEntry() {
+    if (saving || uploading || !latest.current.form.title.trim()) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await onSubmit(withPendingTag(latest.current.form, latest.current.tagInput));
+      clearDraft();
+      onClose();
+    } catch (error) {
+      setSaveError(error?.message || "저장하지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      setSaving(false);
     }
-    f("tags", [...(form.tags || []), t]);
-    setTagInput("");
+  }
+  const addTag = () => {
+    const {
+      form: current,
+      tagInput: input
+    } = latest.current;
+    updateDraft(withPendingTag(current, input), "");
   };
   async function addPhotos(files) {
     setUploading(true);
     try {
       const arr = await Promise.all(Array.from(files).map(uploadPhoto));
-      setForm(p => ({
-        ...p,
-        photos: [...(p.photos || []), ...arr]
-      }));
+      f("photos", [...(latest.current.form.photos || []), ...arr]);
     } catch (e) {
       alert("사진 업로드 실패: " + (e?.message || e));
     } finally {
@@ -1483,10 +1549,7 @@ function EntryModal({
     setUploading(true);
     try {
       const atts = await Promise.all(Array.from(files).map(uploadAttachment));
-      setForm(p => ({
-        ...p,
-        attachments: [...(p.attachments || []), ...atts]
-      }));
+      f("attachments", [...(latest.current.form.attachments || []), ...atts]);
     } catch (e) {
       alert("첨부 업로드 실패: " + (e?.message || e));
     } finally {
@@ -1502,10 +1565,11 @@ function EntryModal({
       display: "flex",
       alignItems: "flex-end",
       justifyContent: "center"
-    },
-    onClick: onCancel
+    }
   }, /*#__PURE__*/React.createElement("div", {
-    onClick: e => e.stopPropagation(),
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-labelledby": "entry-editor-title",
     style: {
       background: "#fff",
       borderRadius: "16px 16px 0 0",
@@ -1525,13 +1589,28 @@ function EntryModal({
       margin: "0 auto 16px"
     }
   }), /*#__PURE__*/React.createElement("div", {
+    id: "entry-editor-title",
     style: {
       fontWeight: 700,
       fontSize: 16,
       color: "#1a1a2e",
-      marginBottom: 16
+      marginBottom: 8
     }
-  }, initial.id ? "항목 수정" : "새 항목 추가"), /*#__PURE__*/React.createElement(Lbl, null, "\uBD84\uB958"), /*#__PURE__*/React.createElement(MobSelect, {
+  }, initial.id ? "항목 수정" : "새 항목 추가"), /*#__PURE__*/React.createElement("div", {
+    role: "status",
+    style: {
+      minHeight: 20,
+      marginBottom: 8,
+      fontSize: 12,
+      color: draftStatus === "error" ? "#c0392b" : "#555"
+    }
+  }, draftStatus === "restored" ? "이 기기의 초안을 복원했습니다." : draftStatus === "saved" ? "이 기기에 임시저장됨" : draftStatus === "error" ? "임시저장 실패. 창을 닫기 전에 내용을 복사하거나 저장해 주세요." : ""), /*#__PURE__*/React.createElement("fieldset", {
+    disabled: saving,
+    style: {
+      border: 0,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement(Lbl, null, "\uBD84\uB958"), /*#__PURE__*/React.createElement(MobSelect, {
     value: form.category,
     onChange: v => f("category", v),
     style: {
@@ -1592,11 +1671,9 @@ function EntryModal({
       marginBottom: 12
     }
   }), /*#__PURE__*/React.createElement(Lbl, null, "\uB0B4\uC6A9"), /*#__PURE__*/React.createElement(MemoEditor, {
-    initial: initial,
-    onChange: value => setForm(p => ({
-      ...p,
-      ...value
-    }))
+    initial: restored?.form ?? initial,
+    onChange: updateForm,
+    disabled: saving
   }), /*#__PURE__*/React.createElement(Lbl, null, "\uD83D\uDCF7 \uC0AC\uC9C4 (\uC5EC\uB7EC \uC7A5 \uAC00\uB2A5)"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
@@ -1768,9 +1845,9 @@ function EntryModal({
     }
   }, /*#__PURE__*/React.createElement("input", {
     value: tagInput,
-    onChange: e => setTagInput(e.target.value),
+    onChange: e => updateDraft(latest.current.form, e.target.value),
     onKeyDown: e => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
         e.preventDefault();
         addTag();
       }
@@ -1778,6 +1855,7 @@ function EntryModal({
     placeholder: "#\uD0DC\uADF8 \uC785\uB825 \uD6C4 Enter",
     style: {
       flex: 1,
+      minWidth: 0,
       padding: "10px",
       border: "1px solid #ddd",
       borderRadius: 8,
@@ -1793,13 +1871,38 @@ function EntryModal({
       fontSize: 13,
       cursor: "pointer"
     }
-  }, "\uCD94\uAC00")), /*#__PURE__*/React.createElement("div", {
+  }, "\uCD94\uAC00")), saveError && /*#__PURE__*/React.createElement("p", {
+    role: "alert",
+    style: {
+      fontSize: 13,
+      color: "#c0392b",
+      marginBottom: 8
+    }
+  }, saveError), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
+      flexWrap: "wrap",
       gap: 10
     }
-  }, /*#__PURE__*/React.createElement("button", {
-    onClick: onCancel,
+  }, draftStatus && /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    disabled: uploading,
+    onClick: () => {
+      if (window.confirm("작성 중인 초안을 삭제할까요?")) {
+        clearDraft();
+        onClose();
+      }
+    },
+    style: {
+      padding: "10px",
+      border: 0,
+      background: "transparent",
+      color: "#a3281e",
+      cursor: "pointer"
+    }
+  }, "\uCD08\uC548 \uC0AD\uC81C"), /*#__PURE__*/React.createElement("button", {
+    onClick: closeEditor,
+    disabled: uploading,
     style: {
       flex: 1,
       padding: "13px",
@@ -1810,10 +1913,9 @@ function EntryModal({
       cursor: "pointer",
       color: "#555"
     }
-  }, "\uCDE8\uC18C"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => {
-      if (form.title.trim()) onSubmit(form);
-    },
+  }, "\uB2EB\uAE30"), /*#__PURE__*/React.createElement("button", {
+    onClick: saveEntry,
+    disabled: uploading || !form.title.trim(),
     style: {
       flex: 2,
       padding: "13px",
@@ -1825,7 +1927,7 @@ function EntryModal({
       fontWeight: 700,
       cursor: "pointer"
     }
-  }, initial.id ? "수정 완료" : "저장"))));
+  }, saving ? "저장 중…" : initial.id ? "수정 완료" : "저장")))));
 }
 
 // ══════════════════════════════════════════════════════════
@@ -4040,6 +4142,7 @@ function AuthGate() {
     }
   }, "Supabase \uC5F0\uACB0\uC744 \uCD08\uAE30\uD654\uD558\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.");
   if (session?.user && mode !== "recovery") return /*#__PURE__*/React.createElement(App, {
+    key: session.user.id,
     user: session.user
   });
   return /*#__PURE__*/React.createElement("div", {
@@ -4473,23 +4576,22 @@ function App({
     entry: e
   });
   const closeModal = () => setModal(null);
-  function submitForm(form) {
-    markDirty();
+  async function submitForm(form) {
+    const existing = modal.entry && dataRef.current.entries.find(entry => entry.id === modal.entry.id);
+    if (modal.entry && (!existing || existing.deletedAt)) {
+      throw new Error("다른 기기에서 삭제된 항목입니다. 초안의 내용을 새 항목으로 옮겨 주세요.");
+    }
     const now = Date.now();
-    if (modal.entry) setEntries(p => p.map(e => e.id === modal.entry.id ? {
+    const entry = {
       ...form,
-      id: modal.entry.id,
-      createdAt: modal.entry.createdAt,
+      id: existing?.id || uid(),
+      createdAt: existing?.createdAt || now,
       updatedAt: now,
       deletedAt: 0
-    } : e));else setEntries(p => [{
-      ...form,
-      id: uid(),
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: 0
-    }, ...p]);
-    closeModal();
+    };
+    await idbPut(STORES.entries, entry);
+    markDirty();
+    setEntries(p => existing ? p.map(e => e.id === entry.id ? entry : e) : [entry, ...p]);
   }
   function deleteEntry(id) {
     if (!window.confirm("삭제하시겠습니까?")) return;
@@ -5272,9 +5374,10 @@ function App({
     onForceSave: forceSaveContacts
   })), modal && /*#__PURE__*/React.createElement(EntryModal, {
     initial: modal.entry || blankForm(),
+    userId: user.id,
     cats: cats,
     onSubmit: submitForm,
-    onCancel: closeModal
+    onClose: closeModal
   }), showCatMgr && /*#__PURE__*/React.createElement(CatManageModal, {
     cats: cats,
     onSave: saveCatsWithMigrate,

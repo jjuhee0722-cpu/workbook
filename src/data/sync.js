@@ -42,7 +42,7 @@ function storageGet(store, key) {
   catch { return null; }
 }
 function storageSet(store, key, value) {
-  try { store && store.setItem(key, value); return true; }
+  try { if(!store) return false; store.setItem(key, value); return true; }
   catch { return false; }
 }
 function storageRemove(store, key) {
