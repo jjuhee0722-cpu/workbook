@@ -164,7 +164,7 @@ function ContactTab({contacts,onSave,onForceSave}) {
           <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="검색..." style={{width:"100%",padding:"10px 10px 10px 34px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/>
         </div>
         <SaveBtn list={list} onForceSave={onForceSave}/>
-        <button onClick={()=>setModal({contact:null})} style={{padding:"10px 16px",background:"#1a1a2e",color:"#fff",border:"none",borderRadius:8,fontSize:13,fontWeight:700,cursor:"pointer"}}>+ 추가</button>
+        <button onClick={()=>setModal({contact:null})} style={{padding:"10px 16px",background:"#173f35",color:"#fff",border:"none",borderRadius:8,fontSize:13,fontWeight:700,cursor:"pointer"}}>+ 추가</button>
       </div>
 
       {canDrag&&filtered.length>1&&(
@@ -219,7 +219,7 @@ function ContactTab({contacts,onSave,onForceSave}) {
                       {c.company&&<span style={{fontSize:11,background:"#e8f4fd",color:"#2980b9",padding:"2px 8px",borderRadius:8,fontWeight:700}}>🏢 {c.company}</span>}
                       {c.title&&<span style={{fontSize:11,background:"#f0f0f0",color:"#555",padding:"2px 8px",borderRadius:8}}>{c.title}</span>}
                     </div>
-                    <div style={{fontSize:16,fontWeight:700,color:"#1a1a2e",marginBottom:4}}>👤 {c.name||"(이름 없음)"}</div>
+                    <div style={{fontSize:16,fontWeight:700,color:"#173f35",marginBottom:4}}>👤 {c.name||"(이름 없음)"}</div>
                     {c.role&&<div style={{fontSize:13,color:"#555",marginBottom:4}}>💼 {c.role}</div>}
                     <div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
                       {c.phone&&<a href={"tel:"+c.phone} style={{fontSize:13,color:"#2980b9",textDecoration:"none"}}>📞 {c.phone}</a>}
@@ -269,7 +269,7 @@ function ContactForm({initial,onSubmit,onCancel}) {
   ];
   return (
     <div>
-      <div style={{fontWeight:700,fontSize:16,color:"#1a1a2e",marginBottom:16}}>{initial.name?"담당자 수정":"담당자 추가"}</div>
+      <div style={{fontWeight:700,fontSize:16,color:"#173f35",marginBottom:16}}>{initial.name?"담당자 수정":"담당자 추가"}</div>
 
       {/* 명함 사진 */}
       <Lbl>📇 명함 사진 (여러 장 가능)</Lbl>
@@ -301,7 +301,7 @@ function ContactForm({initial,onSubmit,onCancel}) {
       </div>
       <div style={{display:"flex",gap:10}}>
         <button onClick={onCancel} style={{flex:1,padding:"13px",border:"1px solid #ddd",borderRadius:10,background:"#fff",fontSize:15,cursor:"pointer",color:"#555"}}>취소</button>
-        <button onClick={()=>{if(form.name?.trim())onSubmit(form);else alert("성함을 입력해주세요.");}} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{initial.name?"수정 완료":"저장"}</button>
+        <button onClick={()=>{if(form.name?.trim())onSubmit(form);else alert("성함을 입력해주세요.");}} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#173f35",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{initial.name?"수정 완료":"저장"}</button>
       </div>
     </div>
   );

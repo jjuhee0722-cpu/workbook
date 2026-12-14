@@ -11,7 +11,7 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body, #root { height: 100%; }
-    body { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; background: #f2f2ef; -webkit-font-smoothing: antialiased; }
+    body { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; background: #f7f6f2; -webkit-font-smoothing: antialiased; }
     input, textarea, select, button { font-family: inherit; }
     input[type=date] { -webkit-appearance: none; }
     ::-webkit-scrollbar { width: 4px; height: 4px; }
@@ -42,6 +42,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
+function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 const {
   useState,
   useEffect,
@@ -387,7 +388,7 @@ const DEFAULT_CATS = [{
   color: "#e67e22"
 }];
 const ICON_OPTIONS = ["◆", "◇", "▣", "◉", "？", "✦", "★", "●", "◎", "▶", "✔", "☆", "■", "▲", "◐"];
-const COLOR_PRESETS = ["#c0392b", "#e74c3c", "#d35400", "#e67e22", "#f1c40f", "#27ae60", "#16a085", "#2980b9", "#8e44ad", "#7f8c8d", "#1a1a2e"];
+const COLOR_PRESETS = ["#c0392b", "#e74c3c", "#d35400", "#e67e22", "#f1c40f", "#27ae60", "#16a085", "#2980b9", "#8e44ad", "#7f8c8d", "#173f35"];
 const colorToBg = c => c + "18";
 const PRIS = [{
   id: "high",
@@ -916,7 +917,7 @@ function TagChip({
       display: "inline-flex",
       alignItems: "center",
       gap: 3,
-      background: active ? "#1a1a2e" : "#ececec",
+      background: active ? "#173f35" : "#ececec",
       color: active ? "#fff" : "#555",
       borderRadius: 12,
       padding: "3px 10px",
@@ -989,9 +990,12 @@ function NoteRow({
   onEdit,
   onDelete,
   onToggle,
-  onToggleFollow
+  onToggleFollow,
+  onOpen,
+  active,
+  defaultExpanded = false
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const task = isTask(record);
   const entry = task ? record : {
     ...record,
@@ -1046,7 +1050,7 @@ function NoteRow({
   return /*#__PURE__*/React.createElement("div", {
     style: {
       borderBottom: "1px solid #ecece8",
-      background: selected ? "#eef4ff" : expanded ? "#fbfbf8" : "#fff"
+      background: selected ? "#eef4ff" : active ? "#fff6da" : expanded ? "#fbfbf8" : "#fff"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -1102,7 +1106,7 @@ function NoteRow({
     type: "button",
     "aria-expanded": expanded,
     "aria-controls": `note-details-${entry.id}`,
-    onClick: () => setExpanded(v => !v),
+    onClick: () => onOpen ? onOpen(entry.id) : setExpanded(v => !v),
     style: {
       flex: 1,
       minWidth: 0,
@@ -1125,7 +1129,7 @@ function NoteRow({
       textOverflow: "ellipsis",
       fontSize: 14,
       fontWeight: 700,
-      color: entry.done ? "#999" : "#1a1a2e",
+      color: entry.done ? "#999" : "#173f35",
       textDecoration: entry.done ? "line-through" : "none"
     }
   }, entry.title), !expanded && /*#__PURE__*/React.createElement("span", {
@@ -1433,7 +1437,7 @@ function ActionList({
       border: "none",
       borderRadius: 6,
       background: view === value ? "#fff" : "transparent",
-      color: view === value ? value === "done" ? "#16854b" : "#1a1a2e" : "#555",
+      color: view === value ? value === "done" ? "#16854b" : "#173f35" : "#555",
       fontSize: 13,
       fontWeight: 700,
       cursor: "pointer"
@@ -1460,7 +1464,7 @@ function ActionList({
       border: "none",
       borderRadius: 6,
       background: priority === value ? "#fff" : "transparent",
-      color: priority === value ? PRIS.find(p => p.id === value)?.color || "#1a1a2e" : "#555",
+      color: priority === value ? PRIS.find(p => p.id === value)?.color || "#173f35" : "#555",
       fontSize: 12,
       fontWeight: 700,
       cursor: "pointer"
@@ -1596,7 +1600,7 @@ function ActionList({
         fontWeight: 700,
         lineHeight: 1.5,
         wordBreak: "break-word",
-        color: done ? "#888" : "#1a1a2e",
+        color: done ? "#888" : "#173f35",
         textDecoration: done ? "line-through" : "none"
       }
     }, item.text), followUp && /*#__PURE__*/React.createElement("div", {
@@ -1647,7 +1651,7 @@ function SelectionBar({
   return /*#__PURE__*/React.createElement("div", {
     ref: barRef,
     style: {
-      background: "#1a1a2e",
+      background: "#173f35",
       color: "#fff",
       padding: "8px 14px 10px",
       boxShadow: "0 3px 12px rgba(0,0,0,0.3)"
@@ -2084,7 +2088,7 @@ function DraftShelf({
         flex: 1,
         minWidth: 0,
         fontSize: 14,
-        color: "#1a1a2e",
+        color: "#173f35",
         overflow: "hidden",
         textOverflow: "ellipsis",
         whiteSpace: "nowrap"
@@ -2263,7 +2267,7 @@ function EntryModal({
     style: {
       fontWeight: 700,
       fontSize: 16,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
   }, initial.id ? "기록 수정" : "새 기록"), /*#__PURE__*/React.createElement("div", {
     role: "status",
@@ -2313,7 +2317,7 @@ function EntryModal({
         border: 0,
         borderRadius: 6,
         background: active ? "#fff" : "transparent",
-        color: "#1a1a2e",
+        color: "#173f35",
         fontWeight: 700,
         cursor: "pointer"
       }
@@ -2703,7 +2707,7 @@ function EntryModal({
       padding: "13px",
       border: "none",
       borderRadius: 10,
-      background: "#1a1a2e",
+      background: "#173f35",
       color: "#fff",
       fontSize: 15,
       fontWeight: 700,
@@ -2786,7 +2790,7 @@ function CatManageModal({
     style: {
       fontWeight: 700,
       fontSize: 16,
-      color: "#1a1a2e",
+      color: "#173f35",
       marginBottom: 16
     }
   }, "\uBD84\uB958 \uAD00\uB9AC"), /*#__PURE__*/React.createElement("div", {
@@ -2862,7 +2866,7 @@ function CatManageModal({
       borderRadius: "50%",
       background: col,
       cursor: "pointer",
-      border: cat.color === col ? "3px solid #1a1a2e" : "2px solid transparent"
+      border: cat.color === col ? "3px solid #173f35" : "2px solid transparent"
     }
   })), /*#__PURE__*/React.createElement("input", {
     type: "color",
@@ -2882,7 +2886,7 @@ function CatManageModal({
       padding: "7px 16px",
       border: "none",
       borderRadius: 7,
-      background: "#1a1a2e",
+      background: "#173f35",
       color: "#fff",
       fontSize: 13,
       fontWeight: 700,
@@ -2966,7 +2970,7 @@ function CatManageModal({
     style: {
       width: 32,
       height: 32,
-      border: newIcon === ic ? "2px solid #1a1a2e" : "1px solid #ddd",
+      border: newIcon === ic ? "2px solid #173f35" : "1px solid #ddd",
       borderRadius: 7,
       background: newIcon === ic ? "#e8e8f0" : "#fff",
       fontSize: 15,
@@ -2989,7 +2993,7 @@ function CatManageModal({
       borderRadius: "50%",
       background: col,
       cursor: "pointer",
-      border: newColor === col ? "3px solid #1a1a2e" : "2px solid transparent"
+      border: newColor === col ? "3px solid #173f35" : "2px solid transparent"
     }
   })), /*#__PURE__*/React.createElement("input", {
     type: "color",
@@ -3011,7 +3015,7 @@ function CatManageModal({
       padding: "11px",
       border: "none",
       borderRadius: 9,
-      background: newLabel.trim() ? "#1a1a2e" : "#ccc",
+      background: newLabel.trim() ? "#173f35" : "#ccc",
       color: "#fff",
       fontSize: 14,
       fontWeight: 700,
@@ -3335,7 +3339,7 @@ function ContactTab({
     }),
     style: {
       padding: "10px 16px",
-      background: "#1a1a2e",
+      background: "#173f35",
       color: "#fff",
       border: "none",
       borderRadius: 8,
@@ -3454,7 +3458,7 @@ function ContactTab({
       style: {
         fontSize: 16,
         fontWeight: 700,
-        color: "#1a1a2e",
+        color: "#173f35",
         marginBottom: 4
       }
     }, "\uD83D\uDC64 ", c.name || "(이름 없음)"), c.role && /*#__PURE__*/React.createElement("div", {
@@ -3624,7 +3628,7 @@ function ContactForm({
     style: {
       fontWeight: 700,
       fontSize: 16,
-      color: "#1a1a2e",
+      color: "#173f35",
       marginBottom: 16
     }
   }, initial.name ? "담당자 수정" : "담당자 추가"), /*#__PURE__*/React.createElement(Lbl, null, "\uD83D\uDCC7 \uBA85\uD568 \uC0AC\uC9C4 (\uC5EC\uB7EC \uC7A5 \uAC00\uB2A5)"), /*#__PURE__*/React.createElement("div", {
@@ -3772,7 +3776,7 @@ function ContactForm({
       padding: "13px",
       border: "none",
       borderRadius: 10,
-      background: "#1a1a2e",
+      background: "#173f35",
       color: "#fff",
       fontSize: 15,
       fontWeight: 700,
@@ -3796,10 +3800,11 @@ function DateView({
   onToggle,
   onToggleFollow,
   selectMode = false,
-  onSelectMode
+  onSelectMode,
+  initialDate
 }) {
-  const [month, setMonth] = useState(() => todayStr().slice(0, 7));
-  const [selectedDate, setDay] = useState(todayStr());
+  const [month, setMonth] = useState(() => (initialDate || todayStr()).slice(0, 7));
+  const [selectedDate, setDay] = useState(initialDate || todayStr());
   function setSelectedDate(value) {
     setDay(value);
     onDateChange?.(value);
@@ -3849,7 +3854,7 @@ function DateView({
     style: {
       fontSize: 24,
       fontWeight: 800,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
   }, year, "\uB144"), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -3958,7 +3963,7 @@ function DateView({
         flexDirection: "column",
         alignItems: "center",
         gap: 6,
-        border: active ? "2px solid #1a1a2e" : date === today ? "2px solid #e74c3c" : "2px solid transparent",
+        border: active ? "2px solid #173f35" : date === today ? "2px solid #e74c3c" : "2px solid transparent",
         borderRadius: 10,
         background: active ? "#ededf9" : "#fafafa",
         cursor: "pointer",
@@ -4016,7 +4021,7 @@ function DateView({
   }, /*#__PURE__*/React.createElement("h3", {
     style: {
       fontSize: 15,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
   }, selectedDate, " \xB7 ", selectedItems.length, "\uAC74"), selectedItems.length > 0 && onSelectMode && /*#__PURE__*/React.createElement("span", {
     style: {
@@ -4518,7 +4523,7 @@ function PasswordModal({
     style: {
       fontWeight: 700,
       fontSize: 16,
-      color: '#1a1a2e',
+      color: '#173f35',
       marginBottom: 18
     }
   }, "\uD83D\uDD11 \uBE44\uBC00\uBC88\uD638 ", hasPw ? '변경' : '설정'), err && /*#__PURE__*/React.createElement("div", {
@@ -4581,7 +4586,7 @@ function PasswordModal({
       padding: '13px',
       border: 'none',
       borderRadius: 10,
-      background: '#1a1a2e',
+      background: '#173f35',
       color: '#fff',
       fontSize: 15,
       fontWeight: 700,
@@ -4684,7 +4689,7 @@ function LockScreen({
     padding: '14px',
     border: 'none',
     borderRadius: 10,
-    background: '#1a1a2e',
+    background: '#173f35',
     color: '#fff',
     fontSize: 15,
     fontWeight: 700,
@@ -4695,7 +4700,7 @@ function LockScreen({
     style: {
       position: 'fixed',
       inset: 0,
-      background: '#1a1a2e',
+      background: '#173f35',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
@@ -4726,7 +4731,7 @@ function LockScreen({
     style: {
       fontSize: 22,
       fontWeight: 700,
-      color: '#1a1a2e'
+      color: '#173f35'
     }
   }, "\uC5C5\uBB34\uC218\uCCA9"), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -4971,7 +4976,7 @@ function AuthGate() {
     style: {
       fontSize: 24,
       fontWeight: 800,
-      color: "#1a1a2e",
+      color: "#173f35",
       marginBottom: 6
     }
   }, "\uD83D\uDCCB \uC5C5\uBB34\uC218\uCCA9"), /*#__PURE__*/React.createElement("div", {
@@ -5044,7 +5049,7 @@ function AuthGate() {
       padding: "13px",
       border: "none",
       borderRadius: 10,
-      background: "#1a1a2e",
+      background: "#173f35",
       color: "#fff",
       fontSize: 15,
       fontWeight: 800,
@@ -5101,6 +5106,420 @@ function AuthGate() {
     }
   }, "\uC7AC\uC124\uC815 \uBA54\uC77C \uB2E4\uC2DC \uC694\uCCAD")));
 }
+
+// ══════════════════════════════════════════════════════════
+//  홈 화면: 넓은 화면 사이드 메뉴, 이번 주 일정, 작은 달력
+// ══════════════════════════════════════════════════════════
+const WIDE_QUERY = "(min-width: 900px)";
+function useWide() {
+  const [wide, setWide] = useState(() => !!window.matchMedia && window.matchMedia(WIDE_QUERY).matches);
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const media = window.matchMedia(WIDE_QUERY);
+    const onChange = () => setWide(media.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+  return wide;
+}
+function dayString(date) {
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+}
+
+// 이번 주(월~일)의 일정. 남은 할 일은 마감기한(없으면 기록일), 후속 조치는 마감기한,
+// 메모와 끝난 할 일은 기록일에 놓는다. 저장 형식은 바꾸지 않는다.
+function weekSchedule(entries, today) {
+  const base = new Date(today + "T00:00:00");
+  const monday = new Date(base);
+  monday.setDate(base.getDate() - (base.getDay() + 6) % 7);
+  const days = Array.from({
+    length: 7
+  }, (_, i) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + i);
+    return {
+      date: dayString(date),
+      label: "월화수목금토일"[i],
+      day: date.getDate(),
+      items: []
+    };
+  });
+  const byDate = new Map(days.map(d => [d.date, d]));
+  const add = (date, item) => {
+    const day = byDate.get(date);
+    if (day) day.items.push(item);
+  };
+  entries.forEach(entry => {
+    const openTask = isTask(entry) && !entry.done;
+    add(openTask && entry.deadline ? entry.deadline : recordDay(entry), {
+      key: entry.id,
+      type: openTask ? "task" : "record",
+      text: entry.title,
+      entry
+    });
+    (entry.followUps || []).filter(a => !a.done && a.deadline && (a.text || "").trim()).forEach(a => add(a.deadline, {
+      key: entry.id + ":" + a.id,
+      type: "task",
+      text: a.text,
+      entry
+    }));
+  });
+  // 주말은 일정이 있거나 오늘일 때만 보인다
+  return days.filter((d, i) => i < 5 || d.items.length > 0 || d.date === today);
+}
+function weekItemStyle(item, cats) {
+  if (item.type === "task") return {
+    background: "#fbeec9",
+    color: "#5c4200"
+  };
+  const label = cats.find(c => c.id === item.entry.category)?.label || "";
+  return label.includes("회의") ? {
+    background: "#dcefea",
+    color: "#0c4435"
+  } : {
+    background: "#efeee8",
+    color: "#20241f"
+  };
+}
+function WeekStrip({
+  entries,
+  cats,
+  wide,
+  onOpen
+}) {
+  const today = todayStr();
+  const days = weekSchedule(entries, today);
+  const chip = item => /*#__PURE__*/React.createElement("button", {
+    key: item.key,
+    type: "button",
+    onClick: () => onOpen(item.entry),
+    style: {
+      display: "block",
+      width: "100%",
+      textAlign: "left",
+      border: 0,
+      borderRadius: 8,
+      padding: "7px 9px",
+      fontSize: 12,
+      lineHeight: 1.45,
+      cursor: "pointer",
+      overflowWrap: "anywhere",
+      fontFamily: "inherit",
+      ...weekItemStyle(item, cats)
+    }
+  }, item.type === "task" ? "☐ " : "", item.text);
+  return /*#__PURE__*/React.createElement("section", {
+    "aria-label": "\uC774\uBC88 \uC8FC \uC77C\uC815",
+    style: {
+      marginBottom: 16
+    }
+  }, /*#__PURE__*/React.createElement("h2", {
+    style: {
+      margin: "0 0 8px",
+      fontSize: 15,
+      color: "#173f35"
+    }
+  }, "이번 주 · " + days[0].date.slice(5).replace("-", ".") + " – " + days[days.length - 1].date.slice(5).replace("-", ".")), wide ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(" + days.length + ",minmax(0,1fr))",
+      gap: 8
+    }
+  }, days.map(d => /*#__PURE__*/React.createElement("div", {
+    key: d.date,
+    style: {
+      minHeight: 104,
+      background: d.date === today ? "#fffaf0" : "#fff",
+      border: d.date === today ? "2px solid #173f35" : "1px solid #e8e6dd",
+      borderRadius: 12,
+      padding: 10,
+      display: "flex",
+      flexDirection: "column",
+      gap: 6
+    }
+  }, /*#__PURE__*/React.createElement("strong", {
+    style: {
+      fontSize: 13
+    }
+  }, d.label + " " + d.day + (d.date === today ? " · 오늘" : "")), d.items.map(chip)))) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#fff",
+      border: "1px solid #e8e6dd",
+      borderRadius: 12,
+      overflow: "hidden"
+    }
+  }, days.map(d => /*#__PURE__*/React.createElement("div", {
+    key: d.date,
+    style: {
+      display: "flex",
+      gap: 10,
+      padding: "8px 10px",
+      borderBottom: "1px solid #eeece5",
+      background: d.date === today ? "#fffaf0" : "#fff"
+    }
+  }, /*#__PURE__*/React.createElement("strong", {
+    style: {
+      width: 40,
+      flexShrink: 0,
+      fontSize: 12,
+      paddingTop: 6,
+      color: d.date === today ? "#173f35" : "#5a6158"
+    }
+  }, d.label + " " + d.day), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0,
+      display: "flex",
+      flexDirection: "column",
+      gap: 5
+    }
+  }, d.items.length ? d.items.map(chip) : /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 12,
+      color: "#5a6158",
+      paddingTop: 6
+    }
+  }, "\uC77C\uC815 \uC5C6\uC74C"))))));
+}
+function MiniMonth({
+  entries,
+  onPick
+}) {
+  const today = todayStr();
+  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [year, number] = month.split("-").map(Number);
+  const first = new Date(year, number - 1, 1).getDay();
+  const total = new Date(year, number, 0).getDate();
+  const used = new Set(entries.map(e => e.date));
+  const move = delta => setMonth(dayString(new Date(year, number - 1 + delta, 1)).slice(0, 7));
+  const arrow = {
+    width: 32,
+    height: 32,
+    border: 0,
+    borderRadius: 8,
+    background: "#f1efe7",
+    cursor: "pointer"
+  };
+  return /*#__PURE__*/React.createElement("section", {
+    "aria-label": "\uC791\uC740 \uB2EC\uB825",
+    style: {
+      background: "#fff",
+      border: "1px solid #e8e6dd",
+      borderRadius: 12,
+      padding: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    "aria-label": "\uC791\uC740 \uB2EC\uB825 \uC774\uC804 \uB2EC",
+    onClick: () => move(-1),
+    style: arrow
+  }, "\u2039"), /*#__PURE__*/React.createElement("strong", {
+    style: {
+      fontSize: 13
+    }
+  }, year + "년 " + number + "월"), /*#__PURE__*/React.createElement("button", {
+    "aria-label": "\uC791\uC740 \uB2EC\uB825 \uB2E4\uC74C \uB2EC",
+    onClick: () => move(1),
+    style: arrow
+  }, "\u203A")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(7,minmax(0,1fr))",
+      gap: 3,
+      textAlign: "center",
+      fontSize: 12
+    }
+  }, ["일", "월", "화", "수", "목", "금", "토"].map(w => /*#__PURE__*/React.createElement("span", {
+    key: w,
+    style: {
+      color: "#5a6158",
+      padding: "2px 0"
+    }
+  }, w)), Array.from({
+    length: first
+  }, (_, i) => /*#__PURE__*/React.createElement("span", {
+    key: "blank" + i
+  })), Array.from({
+    length: total
+  }, (_, i) => {
+    const date = month + "-" + pad(i + 1);
+    return /*#__PURE__*/React.createElement("button", {
+      key: date,
+      "aria-label": date + " 기록 보기",
+      onClick: () => onPick(date),
+      style: {
+        border: 0,
+        borderRadius: 7,
+        padding: "6px 0",
+        cursor: "pointer",
+        fontSize: 12,
+        background: date === today ? "#f2c14e" : used.has(date) ? "#dcefea" : "transparent",
+        fontWeight: date === today ? 800 : 400
+      }
+    }, i + 1);
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#5a6158",
+      marginTop: 8
+    }
+  }, "\uC0C9\uCE60\uB41C \uB0A0\uC740 \uAE30\uB85D\uC774 \uC788\uB294 \uB0A0"));
+}
+function SideNav({
+  tab,
+  cats,
+  catFilter,
+  todoCount,
+  syncLabel,
+  onNew,
+  onMeeting,
+  onTab,
+  onCalendar,
+  onCategory,
+  onSync,
+  onMenu
+}) {
+  const item = active => ({
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    minHeight: 40,
+    padding: "0 12px",
+    border: 0,
+    borderRadius: 9,
+    textAlign: "left",
+    cursor: "pointer",
+    fontSize: 14,
+    fontFamily: "inherit",
+    background: active ? "#fff" : "transparent",
+    color: active ? "#173f35" : "#fff",
+    fontWeight: active ? 700 : 400
+  });
+  return /*#__PURE__*/React.createElement("aside", {
+    style: {
+      width: 220,
+      flexShrink: 0,
+      position: "sticky",
+      top: 0,
+      height: "100vh",
+      overflowY: "auto",
+      boxSizing: "border-box",
+      background: "#173f35",
+      color: "#fff",
+      padding: "20px 12px",
+      display: "flex",
+      flexDirection: "column",
+      gap: 4
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 18,
+      fontWeight: 700,
+      padding: "0 12px 14px"
+    }
+  }, "\uC5C5\uBB34\uC218\uCCA9"), /*#__PURE__*/React.createElement("button", {
+    onClick: onNew,
+    style: {
+      minHeight: 44,
+      border: 0,
+      borderRadius: 10,
+      background: "#f2c14e",
+      color: "#20241f",
+      fontWeight: 700,
+      fontSize: 14,
+      cursor: "pointer"
+    }
+  }, "+ \uC0C8 \uAE30\uB85D"), /*#__PURE__*/React.createElement("button", {
+    onClick: onMeeting,
+    style: {
+      minHeight: 42,
+      border: "1px solid #6f9488",
+      borderRadius: 10,
+      background: "transparent",
+      color: "#fff",
+      fontSize: 14,
+      cursor: "pointer",
+      margin: "4px 0 12px"
+    }
+  }, "\uD68C\uC758\uB0B4\uC6A9 \uC62E\uACA8\uC801\uAE30"), /*#__PURE__*/React.createElement("button", {
+    "aria-current": tab === "list" && catFilter === "all" ? "page" : undefined,
+    onClick: () => onCategory("all"),
+    style: item(tab === "list" && catFilter === "all")
+  }, "\uD648 \xB7 \uC804\uCCB4 \uAE30\uB85D"), /*#__PURE__*/React.createElement("button", {
+    "aria-current": tab === "actions" ? "page" : undefined,
+    onClick: () => onTab("actions"),
+    style: item(tab === "actions")
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      flex: 1
+    }
+  }, "\uD560 \uC77C"), todoCount > 0 && /*#__PURE__*/React.createElement("span", {
+    style: {
+      background: "#c0392b",
+      color: "#fff",
+      borderRadius: 10,
+      padding: "1px 7px",
+      fontSize: 11
+    }
+  }, todoCount)), /*#__PURE__*/React.createElement("button", {
+    "aria-current": tab === "date" ? "page" : undefined,
+    onClick: onCalendar,
+    style: item(tab === "date")
+  }, "\uB2EC\uB825"), /*#__PURE__*/React.createElement("button", {
+    "aria-current": tab === "tag" ? "page" : undefined,
+    onClick: () => onTab("tag"),
+    style: item(tab === "tag")
+  }, "\uD0DC\uADF8"), /*#__PURE__*/React.createElement("button", {
+    "aria-current": tab === "contact" ? "page" : undefined,
+    onClick: () => onTab("contact"),
+    style: item(tab === "contact")
+  }, "\uB2F4\uB2F9\uC790"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#b9d0c9",
+      padding: "14px 12px 2px"
+    }
+  }, "\uBD84\uB958"), cats.map(c => /*#__PURE__*/React.createElement("button", {
+    key: c.id,
+    onClick: () => onCategory(c.id),
+    style: {
+      ...item(tab === "list" && catFilter === c.id),
+      minHeight: 32
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    "aria-hidden": "true",
+    style: {
+      width: 10,
+      height: 10,
+      borderRadius: 3,
+      background: c.color,
+      border: "1px solid #fff",
+      flexShrink: 0
+    }
+  }), c.label)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: "auto",
+      paddingTop: 14,
+      display: "flex",
+      flexDirection: "column",
+      gap: 4
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: onSync,
+    "aria-label": "\uC800\uC7A5 \uC0C1\uD0DC \uBC0F \uB3D9\uAE30\uD654 \uC9C4\uB2E8 \uBCF4\uAE30",
+    style: item(false)
+  }, syncLabel), /*#__PURE__*/React.createElement("button", {
+    onClick: onMenu,
+    style: item(false)
+  }, "\u2630 \uC124\uC815 \xB7 \uC5D1\uC140 \xB7 \uB85C\uADF8\uC544\uC6C3")));
+}
 function App({
   user
 }) {
@@ -5117,6 +5536,12 @@ function App({
   const [actionPriority, setActionPriority] = useState("all");
   const [actionView, setActionView] = useState("pending"); // pending|done
   const [selectMode, setSelectMode] = useState(false);
+  const [calendarStart, setCalendarStart] = useState(""); // 작은 달력에서 고른 날짜
+  const [openId, setOpenId] = useState(null); // 검색 결과에서 연 기록
+  const [findYear, setFindYear] = useState("");
+  const [findMonth, setFindMonth] = useState("");
+  const [findCat, setFindCat] = useState("");
+  const wide = useWide();
   const [modal, setModal] = useState(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -5652,6 +6077,10 @@ function App({
   const snippets = new Map();
   const filtered = liveEntries.filter(e => {
     if (!query) return catFilter === "all" || e.category === catFilter;
+    const when = recordDay(e);
+    if (findYear && when.slice(0, 4) !== findYear) return false;
+    if (findMonth && when.slice(5, 7) !== findMonth) return false;
+    if (findCat && e.category !== findCat) return false;
     const found = matchRecord(e, terms, [cats.find(c => c.id === e.category)?.label]);
     if (found?.snippet) snippets.set(e.id, found.snippet);
     return !!found;
@@ -5680,7 +6109,7 @@ function App({
   const drafts = listEntryDrafts(user.id, entries);
   const blankForm = () => ({
     kind: "memo",
-    category: !query && catFilter !== "all" ? catFilter : cats[0]?.id || "task",
+    category: modal?.category || (!query && catFilter !== "all" ? catFilter : cats[0]?.id || "task"),
     title: "",
     body: "",
     priority: "mid",
@@ -5700,6 +6129,50 @@ function App({
     } else setSelectMode(true);
   }
   const selBarRef = useRef(null);
+  const home = tab === "list" && !query && catFilter === "all";
+  const opened = query ? filtered.find(e => e.id === openId) || (wide ? filtered[0] : null) : null;
+  const years = [...new Set(liveEntries.map(e => recordDay(e).slice(0, 4)).filter(Boolean))].sort().reverse();
+  function showTab(id) {
+    setSelected(new Set());
+    setSelectMode(false);
+    setCalendarStart("");
+    setTab(id);
+  }
+  function showCalendar(date = "") {
+    setSelected(new Set());
+    setSelectMode(false);
+    setCalendarStart(date);
+    setCalendarDate(date);
+    setCalendarVisit(v => v + 1);
+    setTab("date");
+  }
+  function showCategory(id) {
+    setSearch("");
+    setCatFilter(id);
+    setSelected(new Set());
+    setSelectMode(false);
+    setTab("list");
+  }
+  function openMeeting() {
+    setModal({
+      entry: null,
+      date: todayStr(),
+      category: cats.find(c => c.label?.includes("회의"))?.id
+    });
+  }
+  const syncLabel = syncStatus === "syncing" ? "⟳ 동기화중" : syncStatus === "ok" ? "☁ 동기화됨" : syncStatus === "error" ? "⚠ 동기화 오류" : syncStatus === "offline" ? "⚡ 오프라인" : "☁ 동기화";
+  const noteRow = (e, extra) => /*#__PURE__*/React.createElement(NoteRow, _extends({
+    entry: e,
+    snippet: snippets.get(e.id),
+    cats: cats,
+    selectMode: selecting,
+    selected: selected.has(e.id),
+    onSelect: toggleSelect,
+    onEdit: openEdit,
+    onDelete: deleteEntry,
+    onToggle: toggleDone,
+    onToggleFollow: toggleFollow
+  }, extra));
   const diagRows = [["계정", user.email || user.id], ["상태", syncStatus], ["온라인", navigator.onLine ? "예" : "아니오"], ["로컬 변경 대기", localDirtyRef.current ? "있음" : "없음"], ["Pull 실행 중", pullInFlightRef.current ? "예" : "아니오"], ["예약된 Pull", pendingPullRef.current ? "있음" : "없음"], ["마지막 Pull", lastPullAtRef.current ? fmtTs(lastPullAtRef.current) : "기록 없음"], ["마지막 Push", lastPushAtRef.current ? fmtTs(lastPushAtRef.current) : "기록 없음"], ["마지막 Realtime", lastRealtimeAtRef.current ? fmtTs(lastRealtimeAtRef.current) : "기록 없음"], ["항목/분류/담당자", `${entries.length} / ${cats.length} / ${contacts.length}`], ["마지막 오류", lastErrorRef.current || "없음"]];
   if (!unlocked) return /*#__PURE__*/React.createElement(LockScreen, {
     onUnlock: () => setUnlocked(true)
@@ -5718,8 +6191,27 @@ function App({
     style: {
       fontFamily: "'Noto Sans KR','Apple SD Gothic Neo',sans-serif",
       minHeight: "100vh",
-      background: "#f2f2ef",
-      WebkitFontSmoothing: "antialiased"
+      background: "#f7f6f2",
+      WebkitFontSmoothing: "antialiased",
+      display: wide ? "flex" : "block"
+    }
+  }, wide && /*#__PURE__*/React.createElement(SideNav, {
+    tab: tab,
+    cats: cats,
+    catFilter: catFilter,
+    todoCount: totalActive,
+    syncLabel: syncLabel,
+    onNew: openNew,
+    onMeeting: openMeeting,
+    onTab: showTab,
+    onCalendar: () => showCalendar(),
+    onCategory: showCategory,
+    onSync: () => setShowDiag(true),
+    onMenu: () => setShowSidebar(true)
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -5727,10 +6219,10 @@ function App({
       top: 0,
       zIndex: 200
     }
-  }, /*#__PURE__*/React.createElement("header", {
+  }, !wide && /*#__PURE__*/React.createElement("header", {
     className: "app-header",
     style: {
-      background: "#1a1a2e",
+      background: "#173f35",
       color: "#fff",
       padding: "0 14px",
       height: 54,
@@ -5809,8 +6301,8 @@ function App({
     onClick: openNew,
     style: {
       padding: "9px 14px",
-      background: "#e74c3c",
-      color: "#fff",
+      background: "#f2c14e",
+      color: "#20241f",
       border: "none",
       borderRadius: 9,
       fontSize: 13,
@@ -5992,9 +6484,7 @@ function App({
     }
   }, "\uD83E\uDE7A \uB3D9\uAE30\uD654 \uC9C4\uB2E8"), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
-      setCalendarDate("");
-      setCalendarVisit(v => v + 1);
-      setTab("date");
+      showCalendar();
       setShowSidebar(false);
     },
     style: {
@@ -6049,7 +6539,7 @@ function App({
       color: "#666",
       cursor: "pointer"
     }
-  }, "\uB85C\uADF8\uC544\uC6C3")))), /*#__PURE__*/React.createElement("div", {
+  }, "\uB85C\uADF8\uC544\uC6C3")))), !home && /*#__PURE__*/React.createElement("div", {
     style: {
       background: "#fff",
       borderBottom: "1px solid #e0e0da",
@@ -6062,20 +6552,9 @@ function App({
     style: {
       fontSize: 13,
       fontWeight: 700,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
-  }, query ? "전체 기록 검색" : cats.find(c => c.id === catFilter)?.label || "전체 기록"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => {
-      setCalendarDate("");
-      setCalendarVisit(v => v + 1);
-      setTab("date");
-    },
-    style: {
-      marginLeft: "auto",
-      padding: 6,
-      cursor: "pointer"
-    }
-  }, "\uB2EC\uB825"), !query && catFilter !== "all" && /*#__PURE__*/React.createElement("button", {
+  }, query ? "전체 기록 검색" : cats.find(c => c.id === catFilter)?.label || "전체 기록"), !query && catFilter !== "all" && /*#__PURE__*/React.createElement("button", {
     onClick: () => setCatFilter("all"),
     style: {
       fontSize: 11,
@@ -6089,30 +6568,30 @@ function App({
     style: {
       fontSize: 13,
       fontWeight: 700,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
   }, "\uD83D\uDCC5 \uB0A0\uC9DC\uBCC4"), tab === "actions" && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 13,
       fontWeight: 700,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
   }, "\u2611 \uD560 \uC77C"), tab === "tag" && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 13,
       fontWeight: 700,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
   }, "\uD83C\uDFF7\uFE0F \uD0DC\uADF8\uBCC4"), tab === "contact" && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 13,
       fontWeight: 700,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
   }, "\uD83D\uDC64 \uB2F4\uB2F9\uC790"))), /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "16px 14px calc(96px + env(safe-area-inset-bottom))",
-      maxWidth: 760,
+      maxWidth: wide && tab === "list" ? 1200 : 820,
       margin: "0 auto"
     }
   }, (syncStatus === "error" || syncStatus === "offline") && /*#__PURE__*/React.createElement("div", {
@@ -6160,12 +6639,18 @@ function App({
     onChange: e => {
       setSearch(e.target.value);
       setSelected(new Set());
+      setOpenId(null);
+      if (!e.target.value.trim()) {
+        setFindYear("");
+        setFindMonth("");
+        setFindCat("");
+      }
     },
     placeholder: "\uB2E8\uC5B4\uB85C \uAE30\uB85D \uCC3E\uAE30 (\uB744\uC5B4\uC4F0\uAE30 \uBB34\uAD00)",
     style: {
       width: "100%",
       padding: "13px 12px 13px 40px",
-      border: "1.5px solid #c9c9c2",
+      border: "2px solid #173f35",
       borderRadius: 10,
       fontSize: 16,
       background: "#fff",
@@ -6174,7 +6659,67 @@ function App({
   })), tab === "list" && !query && /*#__PURE__*/React.createElement(DraftShelf, {
     drafts: drafts,
     onOpen: openDraft
-  }), tab === "list" && /*#__PURE__*/React.createElement("div", {
+  }), home && /*#__PURE__*/React.createElement(WeekStrip, {
+    entries: liveEntries,
+    cats: cats,
+    wide: wide,
+    onOpen: openEdit
+  }), home && !wide && /*#__PURE__*/React.createElement("button", {
+    onClick: openMeeting,
+    style: {
+      width: "100%",
+      minHeight: 46,
+      marginBottom: 14,
+      border: 0,
+      borderRadius: 10,
+      background: "#173f35",
+      color: "#fff",
+      fontWeight: 700,
+      fontSize: 14,
+      cursor: "pointer"
+    }
+  }, "\uD68C\uC758\uB0B4\uC6A9 \uC62E\uACA8\uC801\uAE30"), tab === "list" && query && /*#__PURE__*/React.createElement("div", {
+    role: "group",
+    "aria-label": "\uAC80\uC0C9 \uBC94\uC704",
+    style: {
+      display: "flex",
+      gap: 6,
+      flexWrap: "wrap",
+      marginBottom: 10
+    }
+  }, [["검색 연도", findYear, setFindYear, [["", "전체 연도"], ...years.map(y => [y, y + "년"])]], ["검색 월", findMonth, setFindMonth, [["", "전체 월"], ...Array.from({
+    length: 12
+  }, (_, i) => [pad(i + 1), i + 1 + "월"])]], ["검색 분류", findCat, setFindCat, [["", "분류 전체"], ...cats.map(c => [c.id, c.label])]]].map(([name, value, set, options]) => /*#__PURE__*/React.createElement("select", {
+    key: name,
+    "aria-label": name,
+    value: value,
+    onChange: e => {
+      set(e.target.value);
+      setSelected(new Set());
+      setOpenId(null);
+    },
+    style: {
+      padding: "7px 10px",
+      border: "1px solid #cfccc0",
+      borderRadius: 999,
+      fontSize: 12,
+      background: "#fff"
+    }
+  }, options.map(([v, label]) => /*#__PURE__*/React.createElement("option", {
+    key: v,
+    value: v
+  }, label))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: wide && tab === "list" && (home || query) ? "flex" : "block",
+      gap: 16,
+      alignItems: "flex-start"
+    }
+  }, tab === "list" && !(query && !wide && opened) && /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: "1 1 0",
+      minWidth: 0
+    }
+  }, tab === "list" && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",
@@ -6230,7 +6775,7 @@ function App({
     value: "date_asc"
   }, "\uC624\uB798\uB41C\uC21C"), /*#__PURE__*/React.createElement("option", {
     value: "priority"
-  }, "\uB9C8\uAC10\uC784\uBC15\uC21C"))), tab === "list" && (filtered.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+  }, "\uB9C8\uAC10\uC784\uBC15\uC21C"))), filtered.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
     text: query ? "검색 결과가 없습니다." : "아직 기록이 없습니다."
   }) : /*#__PURE__*/React.createElement("div", {
     style: {
@@ -6251,23 +6796,58 @@ function App({
         fontSize: 12,
         fontWeight: 700,
         color: "#555",
-        background: "#f6f6f2",
+        background: "#f1efe7",
         borderBottom: "1px solid #e2e2dc",
         borderTop: i ? "1px solid #e2e2dc" : "none"
       }
-    }, fmtRecordDay(day)), /*#__PURE__*/React.createElement(NoteRow, {
-      entry: e,
-      snippet: snippets.get(e.id),
-      cats: cats,
-      selectMode: selecting,
-      selected: selected.has(e.id),
-      onSelect: toggleSelect,
-      onEdit: openEdit,
-      onDelete: deleteEntry,
-      onToggle: toggleDone,
-      onToggleFollow: toggleFollow
-    }));
+    }, fmtRecordDay(day)), noteRow(e, query ? {
+      onOpen: setOpenId,
+      active: opened?.id === e.id
+    } : undefined));
+  }))), opened && /*#__PURE__*/React.createElement("article", {
+    "aria-label": "\uC120\uD0DD\uD55C \uAE30\uB85D",
+    style: {
+      flex: "1.3 1 0",
+      minWidth: 0,
+      background: "#fff",
+      border: "1px solid #ddd",
+      borderRadius: 10,
+      overflow: "hidden",
+      position: wide ? "sticky" : "static",
+      top: 80
+    }
+  }, !wide && /*#__PURE__*/React.createElement("button", {
+    onClick: () => setOpenId(null),
+    style: {
+      padding: "12px",
+      border: 0,
+      background: "transparent",
+      color: "#14654f",
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, "\u2039 \uAC80\uC0C9 \uACB0\uACFC\uB85C"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "12px 14px 0",
+      fontSize: 12,
+      color: "#5a6158"
+    }
+  }, fmtRecordDay(recordDay(opened))), /*#__PURE__*/React.createElement(React.Fragment, {
+    key: opened.id
+  }, noteRow(opened, {
+    defaultExpanded: true,
+    selectMode: false,
+    snippet: null
+  }))), home && wide && /*#__PURE__*/React.createElement("div", {
+    style: {
+      width: 260,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement(MiniMonth, {
+    entries: liveEntries,
+    onPick: showCalendar
   }))), tab === "date" && /*#__PURE__*/React.createElement(DateView, {
+    initialDate: calendarStart,
     onDateChange: setCalendarDate,
     key: calendarVisit,
     entries: liveEntries,
@@ -6362,7 +6942,7 @@ function App({
     style: {
       fontWeight: 800,
       fontSize: 17,
-      color: "#1a1a2e"
+      color: "#173f35"
     }
   }, "\uD83E\uDE7A \uB3D9\uAE30\uD654 \uC9C4\uB2E8"), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -6418,13 +6998,13 @@ function App({
       padding: "12px",
       border: "none",
       borderRadius: 10,
-      background: "#1a1a2e",
+      background: "#173f35",
       color: "#fff",
       fontSize: 14,
       fontWeight: 800,
       cursor: "pointer"
     }
-  }, "\uC9C0\uAE08 \uB3D9\uAE30\uD654 \uC7AC\uC2DC\uB3C4"))), /*#__PURE__*/React.createElement("nav", {
+  }, "\uC9C0\uAE08 \uB3D9\uAE30\uD654 \uC7AC\uC2DC\uB3C4"))), !wide && /*#__PURE__*/React.createElement("nav", {
     "aria-label": "\uC8FC\uC694 \uD654\uBA74",
     style: {
       position: "fixed",
@@ -6443,9 +7023,7 @@ function App({
     key: t.id,
     "aria-current": tab === t.id ? "page" : undefined,
     onClick: () => {
-      setSelected(new Set());
-      setSelectMode(false);
-      setTab(t.id);
+      showTab(t.id);
     },
     style: {
       flex: 1,
@@ -6457,8 +7035,8 @@ function App({
       border: "none",
       background: "none",
       cursor: "pointer",
-      color: tab === t.id ? "#1a1a2e" : "#aaa",
-      borderTop: tab === t.id ? "2.5px solid #1a1a2e" : "2.5px solid transparent",
+      color: tab === t.id ? "#173f35" : "#aaa",
+      borderTop: tab === t.id ? "2.5px solid #173f35" : "2.5px solid transparent",
       gap: 3,
       transition: "all 0.15s",
       position: "relative"
@@ -6486,11 +7064,38 @@ function App({
       fontWeight: 700,
       lineHeight: 1.4
     }
-  }, totalActive)))));
+  }, totalActive))), /*#__PURE__*/React.createElement("button", {
+    "aria-current": tab === "date" ? "page" : undefined,
+    onClick: () => showCalendar(),
+    style: {
+      flex: 1,
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 3,
+      padding: "8px 2px 10px",
+      border: "none",
+      borderTop: tab === "date" ? "2.5px solid #173f35" : "2.5px solid transparent",
+      background: "none",
+      cursor: "pointer",
+      color: tab === "date" ? "#173f35" : "#777"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 20,
+      lineHeight: 1
+    }
+  }, "\uD83D\uDCC5"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10
+    }
+  }, "\uB2EC\uB825")))));
 }
 const domRoot = ReactDOM.createRoot(document.getElementById('root'));
 domRoot.render(React.createElement(AuthGate));
 </script>
+
 
 
 

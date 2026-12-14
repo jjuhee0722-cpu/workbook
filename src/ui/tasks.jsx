@@ -12,7 +12,7 @@ function MobSelect({value,onChange,children,style}) {
 function TagChip({tag,onRemove,onClick,active}) {
   return (
     <span onClick={onClick}
-      style={{display:"inline-flex",alignItems:"center",gap:3,background:active?"#1a1a2e":"#ececec",color:active?"#fff":"#555",borderRadius:12,padding:"3px 10px",fontSize:11,cursor:onClick||onRemove?"pointer":"default",fontWeight:active?700:400,userSelect:"none"}}>
+      style={{display:"inline-flex",alignItems:"center",gap:3,background:active?"#173f35":"#ececec",color:active?"#fff":"#555",borderRadius:12,padding:"3px 10px",fontSize:11,cursor:onClick||onRemove?"pointer":"default",fontWeight:active?700:400,userSelect:"none"}}>
       #{tag}
       {onRemove&&<span onClick={e=>{e.stopPropagation();onRemove();}} style={{marginLeft:2,opacity:0.6,lineHeight:1}}>✕</span>}
     </span>
@@ -34,8 +34,8 @@ function PriBadge({id}) {
 function notePreview(entry) {
   return String(entry.body||"").replace(/\s+/g," ").trim();
 }
-function NoteRow({entry:record,snippet,cats,selectMode,selected,onSelect,onEdit,onDelete,onToggle,onToggleFollow}) {
-  const [expanded,setExpanded]=useState(false);
+function NoteRow({entry:record,snippet,cats,selectMode,selected,onSelect,onEdit,onDelete,onToggle,onToggleFollow,onOpen,active,defaultExpanded=false}) {
+  const [expanded,setExpanded]=useState(defaultExpanded);
   const task=isTask(record);
   const entry=task?record:{...record,done:false};
   const cat=cats.find(c=>c.id===entry.category)||cats[0]||{color:"#888",label:""};
@@ -53,15 +53,15 @@ function NoteRow({entry:record,snippet,cats,selectMode,selected,onSelect,onEdit,
     </label>
   );
   return (
-    <div style={{borderBottom:"1px solid #ecece8",background:selected?"#eef4ff":expanded?"#fbfbf8":"#fff"}}>
+    <div style={{borderBottom:"1px solid #ecece8",background:selected?"#eef4ff":active?"#fff6da":expanded?"#fbfbf8":"#fff"}}>
       <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px",minHeight:24}}>
         {selectMode&&<input type="checkbox" aria-label={`${entry.title} 선택`} checked={selected} onChange={()=>onSelect(entry.id)} style={{width:18,height:18,margin:0,flexShrink:0,accentColor:"#2980b9",cursor:"pointer"}}/>}
         <span className="note-cat" title={cat.label} style={{display:"flex",alignItems:"center",gap:6,width:96,flexShrink:0,fontSize:11,color:"#666",overflow:"hidden"}}>
           <span aria-hidden="true" style={{width:8,height:8,borderRadius:2,background:cat.color,flexShrink:0}}/>
           <span className="note-cat-label" style={{whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{cat.label}</span>
         </span>
-        <button type="button" aria-expanded={expanded} aria-controls={`note-details-${entry.id}`} onClick={()=>setExpanded(v=>!v)} style={{flex:1,minWidth:0,display:"flex",alignItems:"baseline",gap:10,padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit"}}>
-          <span style={{flex:"0 1 auto",minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontSize:14,fontWeight:700,color:entry.done?"#999":"#1a1a2e",textDecoration:entry.done?"line-through":"none"}}>{entry.title}</span>
+        <button type="button" aria-expanded={expanded} aria-controls={`note-details-${entry.id}`} onClick={()=>onOpen?onOpen(entry.id):setExpanded(v=>!v)} style={{flex:1,minWidth:0,display:"flex",alignItems:"baseline",gap:10,padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit"}}>
+          <span style={{flex:"0 1 auto",minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontSize:14,fontWeight:700,color:entry.done?"#999":"#173f35",textDecoration:entry.done?"line-through":"none"}}>{entry.title}</span>
           {!expanded&&<span style={{flex:"1 1 0",minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontSize:13,color:"#888"}}>{snippet?<>{snippet.before}<mark>{snippet.match}</mark>{snippet.after}</>:preview}</span>}
         </button>
         <span style={{display:"flex",alignItems:"center",gap:6,flexShrink:0,fontSize:11,color:"#999"}}>
@@ -142,11 +142,11 @@ function ActionList({entries,cats,view="pending",onView,sortBy,onSort,priority,o
   return <section aria-label={done?"완료한 할 일":"남은 할 일"}>
     <div role="group" aria-label="할 일 보기" style={{display:"flex",gap:4,marginBottom:8,padding:5,background:"#e6e6e1",borderRadius:8}}>
       {[["pending","남은 할 일"],["done","완료"]].map(([value,label])=>
-        <button key={value} aria-pressed={view===value} onClick={()=>onView(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:view===value?"#fff":"transparent",color:view===value?(value==="done"?"#16854b":"#1a1a2e"):"#555",fontSize:13,fontWeight:700,cursor:"pointer"}}>{label} ({viewCounts[value]})</button>)}
+        <button key={value} aria-pressed={view===value} onClick={()=>onView(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:view===value?"#fff":"transparent",color:view===value?(value==="done"?"#16854b":"#173f35"):"#555",fontSize:13,fontWeight:700,cursor:"pointer"}}>{label} ({viewCounts[value]})</button>)}
     </div>
     <div role="group" aria-label="중요도 필터" style={{display:"flex",gap:4,marginBottom:8,padding:5,background:"#e6e6e1",borderRadius:8}}>
       {[["all","전체"],...PRIS.map(p=>[p.id,p.label])].map(([value,label])=>
-        <button key={value} aria-pressed={priority===value} onClick={()=>onPriority(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:priority===value?"#fff":"transparent",color:priority===value?(PRIS.find(p=>p.id===value)?.color||"#1a1a2e"):"#555",fontSize:12,fontWeight:700,cursor:"pointer"}}>{label} ({counts[value]})</button>)}
+        <button key={value} aria-pressed={priority===value} onClick={()=>onPriority(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:priority===value?"#fff":"transparent",color:priority===value?(PRIS.find(p=>p.id===value)?.color||"#173f35"):"#555",fontSize:12,fontWeight:700,cursor:"pointer"}}>{label} ({counts[value]})</button>)}
     </div>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
       <span role="status" style={{fontSize:12,color:"#555"}}>{done?"완료한 할 일":"남은 할 일"} {items.length}건</span>
@@ -170,7 +170,7 @@ function ActionList({entries,cats,view="pending",onView,sortBy,onSort,priority,o
               {entry.date&&<span style={{fontSize:10,color:"#999"}}>{"📅 "+entry.date}</span>}
               {!done&&item.deadline&&dday&&<span style={{fontSize:10,fontWeight:700,color:dday.color,background:dday.color+"22",padding:"2px 7px",borderRadius:8}}>{"🗓 "+item.deadline+" ("+dday.label+")"}</span>}
             </div>
-            <button type="button" onClick={()=>onOpen(entry)} style={{display:"block",width:"100%",padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit",fontSize:15,fontWeight:700,lineHeight:1.5,wordBreak:"break-word",color:done?"#888":"#1a1a2e",textDecoration:done?"line-through":"none"}}>{item.text}</button>
+            <button type="button" onClick={()=>onOpen(entry)} style={{display:"block",width:"100%",padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit",fontSize:15,fontWeight:700,lineHeight:1.5,wordBreak:"break-word",color:done?"#888":"#173f35",textDecoration:done?"line-through":"none"}}>{item.text}</button>
             {followUp&&<div style={{marginTop:4,fontSize:12,color:"#777",overflowWrap:"anywhere"}}>{"↳ "+entry.title}</div>}
           </div>
         </div>;
@@ -193,7 +193,7 @@ function SelectionBar({selected,entries,cats,onClear,onMarkDone,onMarkUndone,onD
   const catSummary  = Object.entries(catCounts).map(([id,cnt])=>{ const c=cats.find(x=>x.id===id)||{icon:"◆",label:id,color:"#888"}; return {c,cnt}; });
 
   return (
-    <div ref={barRef} style={{background:"#1a1a2e",color:"#fff",padding:"8px 14px 10px",boxShadow:"0 3px 12px rgba(0,0,0,0.3)"}}>
+    <div ref={barRef} style={{background:"#173f35",color:"#fff",padding:"8px 14px 10px",boxShadow:"0 3px 12px rgba(0,0,0,0.3)"}}>
       {/* 선택 요약 */}
       <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:6}}>
         <span style={{fontWeight:700,fontSize:13}}>{selected.size}개 선택됨</span>
@@ -345,7 +345,7 @@ function DraftShelf({drafts,onOpen}) {
           const title=entryTitle(d.form)||"(내용 없음)";
           return <button key={d.key} type="button" onClick={()=>onOpen(d)} style={{display:"flex",gap:8,alignItems:"baseline",width:"100%",padding:"8px 6px",border:0,borderTop:"1px solid #f0e2b8",background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit"}}>
             <span style={{flexShrink:0,fontSize:11,fontWeight:700,color:d.missing?"#a3281e":"#7a5a00"}}>{kind}</span>
-            <span style={{flex:1,minWidth:0,fontSize:14,color:"#1a1a2e",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{title}</span>
+            <span style={{flex:1,minWidth:0,fontSize:14,color:"#173f35",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{title}</span>
             <span style={{flexShrink:0,fontSize:12,color:"#555"}}>이어 쓰기 ›</span>
           </button>;
         })}
@@ -422,7 +422,7 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
         <div style={{padding:"10px 18px 8px",borderBottom:"1px solid #eee",flexShrink:0}}>
           <div style={{width:40,height:4,background:"#ddd",borderRadius:2,margin:"0 auto 10px"}}/>
           <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10}}>
-            <div id="entry-editor-title" style={{fontWeight:700,fontSize:16,color:"#1a1a2e"}}>{initial.id?"기록 수정":"새 기록"}</div>
+            <div id="entry-editor-title" style={{fontWeight:700,fontSize:16,color:"#173f35"}}>{initial.id?"기록 수정":"새 기록"}</div>
             <div role="status" style={{fontSize:12,color:draftStatus==="error"?"#c0392b":"#555",textAlign:"right"}}>
               {draftStatus==="restored"?"이 기기의 초안을 복원했습니다.":draftStatus==="saved"?"이 기기에 임시저장됨":draftStatus==="error"?"임시저장 실패. 창을 닫기 전에 내용을 복사하거나 저장해 주세요.":""}
             </div>
@@ -435,7 +435,7 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
         <div role="group" aria-label="기록 유형" style={{display:"flex",gap:4,padding:4,marginBottom:12,background:"#e6e6e1",borderRadius:8}}>
           {[["memo","메모"],["task","할 일"]].map(([kind,label])=>{
             const active=isTask(form)===(kind==="task");
-            return <button key={kind} type="button" aria-pressed={active} onClick={()=>updateForm({kind})} style={{flex:1,padding:9,border:0,borderRadius:6,background:active?"#fff":"transparent",color:"#1a1a2e",fontWeight:700,cursor:"pointer"}}>{label}</button>;
+            return <button key={kind} type="button" aria-pressed={active} onClick={()=>updateForm({kind})} style={{flex:1,padding:9,border:0,borderRadius:6,background:active?"#fff":"transparent",color:"#173f35",fontWeight:700,cursor:"pointer"}}>{label}</button>;
           })}
         </div>
 
@@ -515,7 +515,7 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
           <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
             {draftStatus&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm("작성 중인 초안을 삭제할까요?")){clearDraft();onClose();}}} style={{padding:"10px",border:0,background:"transparent",color:"#a3281e",cursor:"pointer"}}>초안 삭제</button>}
             <button onClick={closeEditor} disabled={busy} style={{flex:1,padding:"13px",border:"1px solid #ddd",borderRadius:10,background:"#fff",fontSize:15,cursor:"pointer",color:"#555"}}>닫기</button>
-            <button onClick={saveEntry} disabled={busy||!entryTitle(form)} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{saving?"저장 중…":initial.id?"수정 완료":"저장"}</button>
+            <button onClick={saveEntry} disabled={busy||!entryTitle(form)} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#173f35",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{saving?"저장 중…":initial.id?"수정 완료":"저장"}</button>
           </div>
         </div>
       </div>
@@ -541,7 +541,7 @@ function CatManageModal({cats,onSave,onClose}) {
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:400,display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={onClose}>
       <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:"16px 16px 0 0",padding:"20px 18px 36px",width:"100%",maxWidth:560,maxHeight:"88vh",overflowY:"auto",boxSizing:"border-box"}}>
         <div style={{width:40,height:4,background:"#ddd",borderRadius:2,margin:"0 auto 16px"}}/>
-        <div style={{fontWeight:700,fontSize:16,color:"#1a1a2e",marginBottom:16}}>분류 관리</div>
+        <div style={{fontWeight:700,fontSize:16,color:"#173f35",marginBottom:16}}>분류 관리</div>
 
         <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:20}}>
           {list.map(cat=>(
@@ -550,8 +550,8 @@ function CatManageModal({cats,onSave,onClose}) {
                 <div>
                   <div style={{marginBottom:8}}><Lbl>이름</Lbl><input value={cat.label} onChange={e=>upd(cat.id,"label",e.target.value)} style={{width:"100%",padding:"8px 10px",border:"1px solid #ddd",borderRadius:7,fontSize:14,boxSizing:"border-box"}}/></div>
                   <div style={{marginBottom:8}}><Lbl>아이콘</Lbl><div style={{display:"flex",flexWrap:"wrap",gap:5}}>{ICON_OPTIONS.map(ic=><button key={ic} onClick={()=>upd(cat.id,"icon",ic)} style={{width:34,height:34,border:cat.icon===ic?"2px solid "+cat.color:"1px solid #ddd",borderRadius:7,background:cat.icon===ic?colorToBg(cat.color):"#fff",fontSize:16,cursor:"pointer"}}>{ic}</button>)}</div></div>
-                  <div style={{marginBottom:10}}><Lbl>색상</Lbl><div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center"}}>{COLOR_PRESETS.map(col=><div key={col} onClick={()=>upd(cat.id,"color",col)} style={{width:26,height:26,borderRadius:"50%",background:col,cursor:"pointer",border:cat.color===col?"3px solid #1a1a2e":"2px solid transparent"}}/>)}<input type="color" value={cat.color} onChange={e=>upd(cat.id,"color",e.target.value)} style={{width:26,height:26,border:"none",borderRadius:"50%",cursor:"pointer",padding:0}}/></div></div>
-                  <button onClick={()=>setEditing(null)} style={{padding:"7px 16px",border:"none",borderRadius:7,background:"#1a1a2e",color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer"}}>완료</button>
+                  <div style={{marginBottom:10}}><Lbl>색상</Lbl><div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center"}}>{COLOR_PRESETS.map(col=><div key={col} onClick={()=>upd(cat.id,"color",col)} style={{width:26,height:26,borderRadius:"50%",background:col,cursor:"pointer",border:cat.color===col?"3px solid #173f35":"2px solid transparent"}}/>)}<input type="color" value={cat.color} onChange={e=>upd(cat.id,"color",e.target.value)} style={{width:26,height:26,border:"none",borderRadius:"50%",cursor:"pointer",padding:0}}/></div></div>
+                  <button onClick={()=>setEditing(null)} style={{padding:"7px 16px",border:"none",borderRadius:7,background:"#173f35",color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer"}}>완료</button>
                 </div>
               ):(
                 <div style={{display:"flex",alignItems:"center",gap:10}}>
@@ -570,10 +570,10 @@ function CatManageModal({cats,onSave,onClose}) {
           <Lbl>이름</Lbl>
           <input value={newLabel} onChange={e=>setNewLabel(e.target.value)} placeholder="분류 이름" style={{width:"100%",padding:"9px 10px",border:"1px solid #ddd",borderRadius:7,fontSize:14,boxSizing:"border-box",marginBottom:10}}/>
           <Lbl>아이콘</Lbl>
-          <div style={{display:"flex",flexWrap:"wrap",gap:5,marginBottom:10}}>{ICON_OPTIONS.map(ic=><button key={ic} onClick={()=>setNewIcon(ic)} style={{width:32,height:32,border:newIcon===ic?"2px solid #1a1a2e":"1px solid #ddd",borderRadius:7,background:newIcon===ic?"#e8e8f0":"#fff",fontSize:15,cursor:"pointer"}}>{ic}</button>)}</div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:5,marginBottom:10}}>{ICON_OPTIONS.map(ic=><button key={ic} onClick={()=>setNewIcon(ic)} style={{width:32,height:32,border:newIcon===ic?"2px solid #173f35":"1px solid #ddd",borderRadius:7,background:newIcon===ic?"#e8e8f0":"#fff",fontSize:15,cursor:"pointer"}}>{ic}</button>)}</div>
           <Lbl>색상</Lbl>
-          <div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center",marginBottom:14}}>{COLOR_PRESETS.map(col=><div key={col} onClick={()=>setNewColor(col)} style={{width:24,height:24,borderRadius:"50%",background:col,cursor:"pointer",border:newColor===col?"3px solid #1a1a2e":"2px solid transparent"}}/>)}<input type="color" value={newColor} onChange={e=>setNewColor(e.target.value)} style={{width:24,height:24,border:"none",borderRadius:"50%",cursor:"pointer",padding:0}}/></div>
-          <button onClick={add} disabled={!newLabel.trim()} style={{width:"100%",padding:"11px",border:"none",borderRadius:9,background:newLabel.trim()?"#1a1a2e":"#ccc",color:"#fff",fontSize:14,fontWeight:700,cursor:newLabel.trim()?"pointer":"not-allowed"}}>추가</button>
+          <div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center",marginBottom:14}}>{COLOR_PRESETS.map(col=><div key={col} onClick={()=>setNewColor(col)} style={{width:24,height:24,borderRadius:"50%",background:col,cursor:"pointer",border:newColor===col?"3px solid #173f35":"2px solid transparent"}}/>)}<input type="color" value={newColor} onChange={e=>setNewColor(e.target.value)} style={{width:24,height:24,border:"none",borderRadius:"50%",cursor:"pointer",padding:0}}/></div>
+          <button onClick={add} disabled={!newLabel.trim()} style={{width:"100%",padding:"11px",border:"none",borderRadius:9,background:newLabel.trim()?"#173f35":"#ccc",color:"#fff",fontSize:14,fontWeight:700,cursor:newLabel.trim()?"pointer":"not-allowed"}}>추가</button>
         </div>
 
         <div style={{display:"flex",gap:10,marginTop:18}}>

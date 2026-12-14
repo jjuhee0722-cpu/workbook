@@ -148,7 +148,7 @@ const DEFAULT_CATS = [
 ];
 
 const ICON_OPTIONS  = ["◆","◇","▣","◉","？","✦","★","●","◎","▶","✔","☆","■","▲","◐"];
-const COLOR_PRESETS = ["#c0392b","#e74c3c","#d35400","#e67e22","#f1c40f","#27ae60","#16a085","#2980b9","#8e44ad","#7f8c8d","#1a1a2e"];
+const COLOR_PRESETS = ["#c0392b","#e74c3c","#d35400","#e67e22","#f1c40f","#27ae60","#16a085","#2980b9","#8e44ad","#7f8c8d","#173f35"];
 const colorToBg     = c => c + "18";
 
 const PRIS      = [{ id:"high",label:"긴급",color:"#c0392b"},{id:"mid",label:"보통",color:"#e67e22"},{id:"low",label:"낮음",color:"#7f8c8d"}];

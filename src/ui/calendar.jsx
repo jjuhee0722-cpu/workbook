@@ -1,6 +1,6 @@
-function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle,onToggleFollow,selectMode=false,onSelectMode}) {
-  const [month,setMonth]=useState(()=>todayStr().slice(0,7));
-  const [selectedDate,setDay]=useState(todayStr());
+function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle,onToggleFollow,selectMode=false,onSelectMode,initialDate}) {
+  const [month,setMonth]=useState(()=>(initialDate||todayStr()).slice(0,7));
+  const [selectedDate,setDay]=useState(initialDate||todayStr());
   function setSelectedDate(value){setDay(value);onDateChange?.(value);}
   const [showDetails,setShowDetails]=useState(true);
   const [year,monthNumber]=month.split("-").map(Number);
@@ -24,7 +24,7 @@ function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,o
   return <section aria-label="월별 업무 달력">
     <div style={{background:"#fff",border:"1px solid #e5e5df",borderRadius:16,padding:16}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
-        <div><div style={{fontSize:24,fontWeight:800,color:"#1a1a2e"}}>{year}년</div><div style={{fontSize:11,color:"#888",marginTop:3}}>기록일 기준</div></div>
+        <div><div style={{fontSize:24,fontWeight:800,color:"#173f35"}}>{year}년</div><div style={{fontSize:11,color:"#888",marginTop:3}}>기록일 기준</div></div>
         <button onClick={()=>{setMonth(today.slice(0,7));setSelectedDate(today);setShowDetails(true);}} style={{padding:"8px 13px",border:"1px solid #ddd",borderRadius:8,background:"#fff",cursor:"pointer"}}>오늘</button>
       </div>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:14}}>
@@ -40,7 +40,7 @@ function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,o
           const active=date===selectedDate;
           const colors=[...new Set((byDate[date]||[]).map(e=>catById.get(e.category)?.color||"#888"))];
           return <button key={date} aria-label={date+" 업무 "+(byDate[date]?.length||0)+"건"} aria-pressed={active} onClick={()=>{setSelectedDate(date);setShowDetails(true);}}
-            style={{minHeight:54,padding:"7px 2px",display:"flex",flexDirection:"column",alignItems:"center",gap:6,border:active?"2px solid #1a1a2e":date===today?"2px solid #e74c3c":"2px solid transparent",borderRadius:10,background:active?"#ededf9":"#fafafa",cursor:"pointer",color:i%7===0?"#c0392b":i%7===6?"#2980b9":"#333"}}>
+            style={{minHeight:54,padding:"7px 2px",display:"flex",flexDirection:"column",alignItems:"center",gap:6,border:active?"2px solid #173f35":date===today?"2px solid #e74c3c":"2px solid transparent",borderRadius:10,background:active?"#ededf9":"#fafafa",cursor:"pointer",color:i%7===0?"#c0392b":i%7===6?"#2980b9":"#333"}}>
             <span style={{fontSize:14,fontWeight:active||date===today?800:500}}>{day}</span>
             <span style={{display:"flex",gap:3,flexWrap:"wrap",justifyContent:"center"}}>{colors.map(color=><span key={color} style={{width:5,height:5,borderRadius:"50%",background:color}}/>)}</span>
           </button>;
@@ -50,7 +50,7 @@ function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,o
     </div>
     {showDetails&&<section aria-label="선택한 날짜의 업무" style={{marginTop:16}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
-        <h3 style={{fontSize:15,color:"#1a1a2e"}}>{selectedDate} · {selectedItems.length}건</h3>
+        <h3 style={{fontSize:15,color:"#173f35"}}>{selectedDate} · {selectedItems.length}건</h3>
         {selectedItems.length>0&&onSelectMode&&<span style={{marginLeft:"auto"}}><SelectModeButton active={selectMode} onClick={onSelectMode}/></span>}
         <button onClick={()=>setShowDetails(false)} aria-label="날짜별 업무 목록 닫기" style={{padding:"8px 12px",border:"1px solid #ddd",borderRadius:8,background:"#fff",cursor:"pointer"}}>닫기 ✕</button>
       </div>

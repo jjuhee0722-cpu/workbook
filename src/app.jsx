@@ -12,6 +12,12 @@ function App({user}) {
   const [actionPriority,setActionPriority]=useState("all");
   const [actionView, setActionView] = useState("pending"); // pending|done
   const [selectMode, setSelectMode] = useState(false);
+  const [calendarStart,setCalendarStart]=useState(""); // 작은 달력에서 고른 날짜
+  const [openId,     setOpenId]     = useState(null);  // 검색 결과에서 연 기록
+  const [findYear,   setFindYear]   = useState("");
+  const [findMonth,  setFindMonth]  = useState("");
+  const [findCat,    setFindCat]    = useState("");
+  const wide=useWide();
   const [modal,      setModal]      = useState(null);
   const [showSidebar,setShowSidebar]= useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -357,6 +363,10 @@ function App({user}) {
   const snippets=new Map();
   const filtered=liveEntries.filter(e=>{
     if(!query) return catFilter==="all"||e.category===catFilter;
+    const when=recordDay(e);
+    if(findYear&&when.slice(0,4)!==findYear) return false;
+    if(findMonth&&when.slice(5,7)!==findMonth) return false;
+    if(findCat&&e.category!==findCat) return false;
     const found=matchRecord(e,terms,[cats.find(c=>c.id===e.category)?.label]);
     if(found?.snippet) snippets.set(e.id,found.snippet);
     return !!found;
@@ -381,11 +391,20 @@ function App({user}) {
   });
 
   const drafts=listEntryDrafts(user.id,entries);
-  const blankForm=()=>({kind:"memo",category:!query&&catFilter!=="all"?catFilter:(cats[0]?.id||"task"),title:"",body:"",priority:"mid",date:modal?.date||todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
+  const blankForm=()=>({kind:"memo",category:modal?.category||(!query&&catFilter!=="all"?catFilter:(cats[0]?.id||"task")),title:"",body:"",priority:"mid",date:modal?.date||todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
   const selActive = selected.size>0;
   const selecting = selectMode||selActive;
   function toggleSelecting(){if(selecting){setSelectMode(false);setSelected(new Set());}else setSelectMode(true);}
   const selBarRef  = useRef(null);
+  const home=tab==="list"&&!query&&catFilter==="all";
+  const opened=query?(filtered.find(e=>e.id===openId)||(wide?filtered[0]:null)):null;
+  const years=[...new Set(liveEntries.map(e=>recordDay(e).slice(0,4)).filter(Boolean))].sort().reverse();
+  function showTab(id){setSelected(new Set());setSelectMode(false);setCalendarStart("");setTab(id);}
+  function showCalendar(date=""){setSelected(new Set());setSelectMode(false);setCalendarStart(date);setCalendarDate(date);setCalendarVisit(v=>v+1);setTab("date");}
+  function showCategory(id){setSearch("");setCatFilter(id);setSelected(new Set());setSelectMode(false);setTab("list");}
+  function openMeeting(){setModal({entry:null,date:todayStr(),category:cats.find(c=>c.label?.includes("회의"))?.id});}
+  const syncLabel=syncStatus==="syncing"?"⟳ 동기화중":syncStatus==="ok"?"☁ 동기화됨":syncStatus==="error"?"⚠ 동기화 오류":syncStatus==="offline"?"⚡ 오프라인":"☁ 동기화";
+  const noteRow=(e,extra)=><NoteRow entry={e} snippet={snippets.get(e.id)} cats={cats} selectMode={selecting} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} {...extra}/>;
   const diagRows = [
     ["계정", user.email || user.id],
     ["상태", syncStatus],
@@ -404,11 +423,13 @@ function App({user}) {
   if(!dbReady) return <div style={{display:"flex",alignItems:"center",justifyContent:"center",height:"100vh",fontSize:15,color:"#888"}}>불러오는 중...</div>;
 
   return (
-    <div style={{fontFamily:"'Noto Sans KR','Apple SD Gothic Neo',sans-serif",minHeight:"100vh",background:"#f2f2ef",WebkitFontSmoothing:"antialiased"}}>
+    <div style={{fontFamily:"'Noto Sans KR','Apple SD Gothic Neo',sans-serif",minHeight:"100vh",background:"#f7f6f2",WebkitFontSmoothing:"antialiased",display:wide?"flex":"block"}}>
+      {wide&&<SideNav tab={tab} cats={cats} catFilter={catFilter} todoCount={totalActive} syncLabel={syncLabel} onNew={openNew} onMeeting={openMeeting} onTab={showTab} onCalendar={()=>showCalendar()} onCategory={showCategory} onSync={()=>setShowDiag(true)} onMenu={()=>setShowSidebar(true)}/>}
+      <div style={{flex:1,minWidth:0}}>
 
       {/* 헤더 + 선택바 + 탭바 — 하나의 sticky 컨테이너로 묶어 높이 자동 계산 */}
       <div style={{position:"sticky",top:0,zIndex:200}}>
-      <header className="app-header" style={{background:"#1a1a2e",color:"#fff",padding:"0 14px",height:54,display:"flex",alignItems:"center",justifyContent:"space-between",boxShadow:"0 2px 8px rgba(0,0,0,0.3)"}}>
+      {!wide&&<header className="app-header" style={{background:"#173f35",color:"#fff",padding:"0 14px",height:54,display:"flex",alignItems:"center",justifyContent:"space-between",boxShadow:"0 2px 8px rgba(0,0,0,0.3)"}}>
         <div className="app-header-left" style={{display:"flex",alignItems:"center",gap:8}}>
           <button aria-label="메뉴 열기" onClick={()=>setShowSidebar(s=>!s)} style={{background:"none",border:"none",color:"#fff",fontSize:20,cursor:"pointer",padding:"4px 6px",lineHeight:1}}>☰</button>
           <span className="app-title" style={{fontSize:17,fontWeight:700}}>📋 업무수첩</span>
@@ -430,9 +451,9 @@ function App({user}) {
             </span>
             <span className="sync-label" style={{fontSize:10}}>{syncStatus==="syncing"?"동기화중":syncStatus==="ok"?"동기화됨":syncStatus==="error"?"오류":syncStatus==="offline"?"오프라인":"동기화"}</span>
           </button>
-          {tab!=="contact"&&<button className="header-action" onClick={openNew} style={{padding:"9px 14px",background:"#e74c3c",color:"#fff",border:"none",borderRadius:9,fontSize:13,fontWeight:700,cursor:"pointer"}}>+ 추가</button>}
+          {tab!=="contact"&&<button className="header-action" onClick={openNew} style={{padding:"9px 14px",background:"#f2c14e",color:"#20241f",border:"none",borderRadius:9,fontSize:13,fontWeight:700,cursor:"pointer"}}>+ 추가</button>}
         </div>
-      </header>
+      </header>}
 
       {/* 선택 액션 바 */}
       {selActive&&(
@@ -467,7 +488,7 @@ function App({user}) {
                 {storageGet(LS, PW_KEY)?'🔑 비밀번호 변경':'🔒 비밀번호 설정'}
               </button>
               <button onClick={()=>{setShowDiag(true);setShowSidebar(false);}} style={{width:"100%",padding:"10px",border:"1px dashed #b8d8ff",borderRadius:8,background:"#f7fbff",fontSize:13,cursor:"pointer",color:"#2980b9",fontWeight:700}}>🩺 동기화 진단</button>
-              <button onClick={()=>{setCalendarDate("");setCalendarVisit(v=>v+1);setTab("date");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#444",cursor:"pointer"}}>📅 날짜별 기록</button>
+              <button onClick={()=>{showCalendar();setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#444",cursor:"pointer"}}>📅 날짜별 기록</button>
               <button onClick={()=>{setActionView("done");setSelected(new Set());setTab("actions");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>✓ 완료한 할 일 보기</button>
               <button onClick={()=>{exportXLSX(liveEntries,cats,liveContacts);setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>📊 전체 데이터 엑셀 내보내기</button>
               <button onClick={()=>{if(localDirtyRef.current){alert("저장 대기 중인 변경이 있습니다. 동기화를 완료한 뒤 로그아웃해 주세요.");return;}sb.auth.signOut();}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#666",cursor:"pointer"}}>로그아웃</button>
@@ -477,32 +498,43 @@ function App({user}) {
       )}
 
       {/* 현재 탭 타이틀 바 */}
-      <div style={{background:"#fff",borderBottom:"1px solid #e0e0da",padding:"10px 16px",display:"flex",alignItems:"center",gap:8}}>
+      {!home&&<div style={{background:"#fff",borderBottom:"1px solid #e0e0da",padding:"10px 16px",display:"flex",alignItems:"center",gap:8}}>
         {tab==="list" && <>
-          <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>
+          <span style={{fontSize:13,fontWeight:700,color:"#173f35"}}>
             {query ? "전체 기록 검색" : (cats.find(c=>c.id===catFilter)?.label||"전체 기록")}
           </span>
-          <button onClick={()=>{setCalendarDate("");setCalendarVisit(v=>v+1);setTab("date");}} style={{marginLeft:"auto",padding:6,cursor:"pointer"}}>달력</button>
           {!query&&catFilter!=="all" && <button onClick={()=>setCatFilter("all")} style={{fontSize:11,color:"#999",background:"none",border:"none",cursor:"pointer",padding:"2px 6px"}}>✕ 전체보기</button>}
         </>}
-        {tab==="date"    && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>📅 날짜별</span>}
-        {tab==="actions" && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>☑ 할 일</span>}
-        {tab==="tag"     && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>🏷️ 태그별</span>}
-        {tab==="contact" && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>👤 담당자</span>}
-      </div>
+        {tab==="date"    && <span style={{fontSize:13,fontWeight:700,color:"#173f35"}}>📅 날짜별</span>}
+        {tab==="actions" && <span style={{fontSize:13,fontWeight:700,color:"#173f35"}}>☑ 할 일</span>}
+        {tab==="tag"     && <span style={{fontSize:13,fontWeight:700,color:"#173f35"}}>🏷️ 태그별</span>}
+        {tab==="contact" && <span style={{fontSize:13,fontWeight:700,color:"#173f35"}}>👤 담당자</span>}
+      </div>}
       </div>{/* /sticky container */}
 
       {/* 콘텐츠 */}
-      <div style={{padding:"16px 14px calc(96px + env(safe-area-inset-bottom))",maxWidth:760,margin:"0 auto"}}>
+      <div style={{padding:"16px 14px calc(96px + env(safe-area-inset-bottom))",maxWidth:wide&&tab==="list"?1200:820,margin:"0 auto"}}>
         {(syncStatus==="error"||syncStatus==="offline")&&<div role="status" style={{marginBottom:14,padding:12,border:"1px solid #e8c5b6",borderRadius:10,background:"#fff5ef",color:"#8b4123",fontSize:12,lineHeight:1.6}}>{syncStatus==="offline"?"오프라인입니다. 변경 내용은 이 기기에 보관되며 연결 후 동기화합니다.":"클라우드 동기화를 완료하지 못했습니다. 진단에서 오류를 확인하고 다시 시도해 주세요."}<button onClick={()=>setShowDiag(true)} style={{marginLeft:8,padding:6,border:0,background:"transparent",textDecoration:"underline",color:"inherit",cursor:"pointer"}}>상태 확인</button></div>}
         {tab==="list"&&(
           <div style={{position:"relative",marginBottom:12}}>
             <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"#888",fontSize:16,pointerEvents:"none"}}>🔍</span>
-            <input type="search" aria-label="전체 기록 검색" value={search} onChange={e=>{setSearch(e.target.value);setSelected(new Set());}} placeholder="단어로 기록 찾기 (띄어쓰기 무관)" style={{width:"100%",padding:"13px 12px 13px 40px",border:"1.5px solid #c9c9c2",borderRadius:10,fontSize:16,background:"#fff",boxSizing:"border-box"}}/>
+            <input type="search" aria-label="전체 기록 검색" value={search} onChange={e=>{setSearch(e.target.value);setSelected(new Set());setOpenId(null);if(!e.target.value.trim()){setFindYear("");setFindMonth("");setFindCat("");}}} placeholder="단어로 기록 찾기 (띄어쓰기 무관)" style={{width:"100%",padding:"13px 12px 13px 40px",border:"2px solid #173f35",borderRadius:10,fontSize:16,background:"#fff",boxSizing:"border-box"}}/>
           </div>
         )}
         {tab==="list"&&!query&&<DraftShelf drafts={drafts} onOpen={openDraft}/>}
-                {tab==="list"&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
+        {home&&<WeekStrip entries={liveEntries} cats={cats} wide={wide} onOpen={openEdit}/>}
+        {home&&!wide&&<button onClick={openMeeting} style={{width:"100%",minHeight:46,marginBottom:14,border:0,borderRadius:10,background:"#173f35",color:"#fff",fontWeight:700,fontSize:14,cursor:"pointer"}}>회의내용 옮겨적기</button>}
+        {tab==="list"&&query&&<div role="group" aria-label="검색 범위" style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+          {[["검색 연도",findYear,setFindYear,[["","전체 연도"],...years.map(y=>[y,y+"년"])]],
+            ["검색 월",findMonth,setFindMonth,[["","전체 월"],...Array.from({length:12},(_,i)=>[pad(i+1),(i+1)+"월"])]],
+            ["검색 분류",findCat,setFindCat,[["","분류 전체"],...cats.map(c=>[c.id,c.label])]]].map(([name,value,set,options])=>
+            <select key={name} aria-label={name} value={value} onChange={e=>{set(e.target.value);setSelected(new Set());setOpenId(null);}} style={{padding:"7px 10px",border:"1px solid #cfccc0",borderRadius:999,fontSize:12,background:"#fff"}}>
+              {options.map(([v,label])=><option key={v} value={v}>{label}</option>)}
+            </select>)}
+        </div>}
+        <div style={{display:wide&&tab==="list"&&(home||query)?"flex":"block",gap:16,alignItems:"flex-start"}}>
+        {tab==="list"&&!(query&&!wide&&opened)&&<div style={{flex:"1 1 0",minWidth:0}}>
+        {tab==="list"&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
           <span style={{display:"flex",alignItems:"center",gap:8}}>
             <span role="status" style={{fontSize:12,color:"#555"}}>{query?`검색 결과 ${filtered.length}건`:`기록 ${filtered.length}건`}</span>
             {filtered.length>0&&<SelectModeButton active={selecting} onClick={toggleSelecting}/>}
@@ -515,15 +547,23 @@ function App({user}) {
           </select>
         </div>}
 
-        {tab==="list"&&(filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":"아직 기록이 없습니다."}/>:<div style={{background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden"}}>{filtered.map((e,i)=>{
+        {filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":"아직 기록이 없습니다."}/>:<div style={{background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden"}}>{filtered.map((e,i)=>{
           const day=recordDay(e);
           const showDay=sortBy!=="priority"&&(i===0||recordDay(filtered[i-1])!==day);
           return <React.Fragment key={e.id}>
-            {showDay&&<h3 style={{margin:0,padding:"10px 12px 6px",fontSize:12,fontWeight:700,color:"#555",background:"#f6f6f2",borderBottom:"1px solid #e2e2dc",borderTop:i?"1px solid #e2e2dc":"none"}}>{fmtRecordDay(day)}</h3>}
-            <NoteRow entry={e} snippet={snippets.get(e.id)} cats={cats} selectMode={selecting} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow}/>
+            {showDay&&<h3 style={{margin:0,padding:"10px 12px 6px",fontSize:12,fontWeight:700,color:"#555",background:"#f1efe7",borderBottom:"1px solid #e2e2dc",borderTop:i?"1px solid #e2e2dc":"none"}}>{fmtRecordDay(day)}</h3>}
+            {noteRow(e,query?{onOpen:setOpenId,active:opened?.id===e.id}:undefined)}
           </React.Fragment>;
-        })}</div>)}
-        {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} selectMode={selecting} onSelectMode={toggleSelecting}/>}
+        })}</div>}
+        </div>}
+        {opened&&<article aria-label="선택한 기록" style={{flex:"1.3 1 0",minWidth:0,background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden",position:wide?"sticky":"static",top:80}}>
+          {!wide&&<button onClick={()=>setOpenId(null)} style={{padding:"12px",border:0,background:"transparent",color:"#14654f",fontWeight:700,cursor:"pointer"}}>‹ 검색 결과로</button>}
+          <div style={{padding:"12px 14px 0",fontSize:12,color:"#5a6158"}}>{fmtRecordDay(recordDay(opened))}</div>
+          <React.Fragment key={opened.id}>{noteRow(opened,{defaultExpanded:true,selectMode:false,snippet:null})}</React.Fragment>
+        </article>}
+        {home&&wide&&<div style={{width:260,flexShrink:0}}><MiniMonth entries={liveEntries} onPick={showCalendar}/></div>}
+        </div>
+        {tab==="date"   &&<DateView initialDate={calendarStart} onDateChange={setCalendarDate} key={calendarVisit} entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} selectMode={selecting} onSelectMode={toggleSelecting}/>}
         {tab==="tag"    &&<TagView  entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} selectMode={selecting} onSelectMode={toggleSelecting}/>}
         {tab==="actions"&&<ActionList entries={liveEntries} cats={cats} view={actionView} onView={setActionView} sortBy={actionSort} onSort={setActionSort} priority={actionPriority} onPriority={setActionPriority} onToggleEntry={toggleDone} onToggleFollow={toggleFollow} onOpen={openEdit}/>}
         {tab==="contact"&&<ContactTab contacts={liveContacts} onSave={saveContacts} onForceSave={forceSaveContacts}/>}
@@ -539,7 +579,7 @@ function App({user}) {
             <div style={{width:40,height:4,background:"#ddd",borderRadius:2,margin:"0 auto 16px"}}/>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,marginBottom:12}}>
               <div>
-                <div style={{fontWeight:800,fontSize:17,color:"#1a1a2e"}}>🩺 동기화 진단</div>
+                <div style={{fontWeight:800,fontSize:17,color:"#173f35"}}>🩺 동기화 진단</div>
                 <div style={{fontSize:12,color:"#888",marginTop:4,lineHeight:1.5}}>먹통처럼 보일 때 원인을 빠르게 확인하는 상태표입니다.</div>
               </div>
               <button onClick={()=>setShowDiag(false)} style={{border:"none",background:"#f2f2f2",borderRadius:8,padding:"8px 10px",cursor:"pointer",fontSize:12,color:"#555"}}>닫기</button>
@@ -552,18 +592,18 @@ function App({user}) {
                 </div>
               ))}
             </div>
-            <button onClick={manualSync} style={{width:"100%",marginTop:14,padding:"12px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:14,fontWeight:800,cursor:"pointer"}}>지금 동기화 재시도</button>
+            <button onClick={manualSync} style={{width:"100%",marginTop:14,padding:"12px",border:"none",borderRadius:10,background:"#173f35",color:"#fff",fontSize:14,fontWeight:800,cursor:"pointer"}}>지금 동기화 재시도</button>
           </div>
         </div>
       )}
 
       {/* ── 하단 네비게이션 바 ── */}
-      <nav aria-label="주요 화면" style={{position:"fixed",bottom:0,left:0,right:0,zIndex:190,background:"#fff",borderTop:"1px solid #e0e0da",display:"flex",alignItems:"stretch",paddingBottom:"env(safe-area-inset-bottom)",boxShadow:"0 -2px 12px rgba(0,0,0,0.08)"}}>
+      {!wide&&<nav aria-label="주요 화면" style={{position:"fixed",bottom:0,left:0,right:0,zIndex:190,background:"#fff",borderTop:"1px solid #e0e0da",display:"flex",alignItems:"stretch",paddingBottom:"env(safe-area-inset-bottom)",boxShadow:"0 -2px 12px rgba(0,0,0,0.08)"}}>
         {NAV_TABS.map(t=>(
-          <button key={t.id} aria-current={tab===t.id?"page":undefined} onClick={()=>{setSelected(new Set());setSelectMode(false);setTab(t.id);}}
+          <button key={t.id} aria-current={tab===t.id?"page":undefined} onClick={()=>{showTab(t.id);}}
             style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"8px 2px 10px",border:"none",background:"none",cursor:"pointer",
-              color:tab===t.id?"#1a1a2e":"#aaa",
-              borderTop:tab===t.id?"2.5px solid #1a1a2e":"2.5px solid transparent",
+              color:tab===t.id?"#173f35":"#aaa",
+              borderTop:tab===t.id?"2.5px solid #173f35":"2.5px solid transparent",
               gap:3,transition:"all 0.15s",position:"relative"}}>
             <span style={{fontSize:20,lineHeight:1}}>{t.icon}</span>
             <span style={{fontSize:10,fontWeight:tab===t.id?700:400}}>{t.label}</span>
@@ -574,7 +614,11 @@ function App({user}) {
             )}
           </button>
         ))}
-      </nav>
+        <button aria-current={tab==="date"?"page":undefined} onClick={()=>showCalendar()} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:3,padding:"8px 2px 10px",border:"none",borderTop:tab==="date"?"2.5px solid #173f35":"2.5px solid transparent",background:"none",cursor:"pointer",color:tab==="date"?"#173f35":"#777"}}>
+          <span style={{fontSize:20,lineHeight:1}}>📅</span><span style={{fontSize:10}}>달력</span>
+        </button>
+      </nav>}
+      </div>
     </div>
   );
 }

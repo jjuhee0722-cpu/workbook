@@ -10,7 +10,7 @@ const selectionBar=html.slice(html.indexOf('function SelectionBar('),html.indexO
 let state=[],cursor=0;
 function fakeStorage(items){const map=new Map(Object.entries(items));return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null};}
 function draft(title){return JSON.stringify({version:1,form:{title,body:title?'':'내용만 적은 초안',tags:[]},tagInput:''});}
-const context={seedEntries:[
+const context={useWide:()=>false,seedEntries:[
   {id:'a',title:'미완료 업무',done:false,category:'task',date:'2026-12-01',updatedAt:1},
   {id:'b',title:'완료 업무',body:'회의에서\n들은 단서',done:true,category:'meeting',date:'2026-11-30',updatedAt:2},
   {id:'c',title:'삭제 업무',done:false,deletedAt:1,category:'task'},
@@ -30,7 +30,7 @@ isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},N
 };
 const helpers=extractFunctions(html,['recordDay','fmtRecordDay','readEntryDraft','titleFromBody','entryTitle','listEntryDrafts','normalizeSearchText','searchTerms','findSpaced','matchRecord','pendingActions','sortActions','ActionList']);
 context.PRIS=[{id:'high',label:'긴급'},{id:'mid',label:'보통'},{id:'low',label:'낮음'}];context.getDday=()=>null;
-for(const name of ['CatBadge','PriBadge','DraftShelf','Card','NoteRow','SelectModeButton','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
+for(const name of ['CatBadge','PriBadge','DraftShelf','Card','NoteRow','SelectModeButton','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen','SideNav','WeekStrip','MiniMonth'])context[name]=function(){};
 runInNewContext(transform(helpers+'\n'+selectionBar+'\n'+app,{presets:['react']}).code+'\nthis.renderApp=App;this.renderBar=SelectionBar;',context);
 function render(){cursor=0;return context.renderApp({user:{id:'test',email:'test@example.com'}});}
 function nodes(tree){return tree&&typeof tree==='object'?[tree,...(tree.children||[]).flat(Infinity).flatMap(nodes)]:[];}
@@ -97,7 +97,7 @@ openDraft(shelfDrafts[1]);assert.equal(editor().props.initial.id,'a');assert.equ
 assert.ok(!editor());
 setQuery('통화');assert.ok(!nodes(render()).some(n=>n.type===context.DraftShelf));setQuery('');
 setQuery("");
-nodes(render()).find(n=>n.children.includes("달력")).props.onClick();
+nodes(render()).find(n=>n.type==="button"&&nodes(n).some(c=>c.children.includes("달력"))).props.onClick();
 nodes(render()).find(n=>n.type===context.DateView).props.onDateChange("2026-12-11");
 nodes(render()).find(n=>n.children.includes("+ 추가")).props.onClick();
 assert.equal(nodes(render()).find(n=>n.type===context.EntryModal).props.initial.date,"2026-12-11");
@@ -172,3 +172,16 @@ nodes(bar(render())).find(n=>n.type==='button'&&n.children.join('').startsWith('
 assert.equal(state[0].filter(e=>!e.deletedAt&&e.kind==='task').length,1);
 console.log('OK: bulk select and memo/task conversion passed.');
 console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, action priority filter, sorting and done view, no record type filters, bulk completion, spacing-insensitive multi-word search, excerpts and filter restoration passed.');
+
+// 넓은 화면의 검색: 왼쪽 목록에서 고른 기록을 오른쪽에 펼쳐 보여준다
+context.useWide=()=>true;state=[];render();
+setQuery('업무');tree=render();
+let shown=cards(tree).filter(c=>c.props.defaultExpanded);
+assert.equal(shown.length,1);
+const other=cards(tree).find(c=>!c.props.defaultExpanded&&c.props.entry.id!==shown[0].props.entry.id);
+other.props.onOpen(other.props.entry.id);
+assert.equal(cards(render()).find(c=>c.props.defaultExpanded).props.entry.id,other.props.entry.id);
+// 검색 연도 범위를 벗어나면 결과가 없다
+nodes(render()).find(n=>n.props['aria-label']==='검색 연도').props.onChange({target:{value:'1999'}});
+assert.equal(cards(render()).length,0);
+console.log('OK: split search view and search period filter passed.');

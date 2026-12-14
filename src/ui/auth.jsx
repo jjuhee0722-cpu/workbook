@@ -25,14 +25,14 @@ function PasswordModal({onClose}) {
     <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.55)',zIndex:500,display:'flex',alignItems:'flex-end',justifyContent:'center'}} onClick={onClose}>
       <div onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:'16px 16px 0 0',padding:'24px 20px 36px',width:'100%',maxWidth:480,boxSizing:'border-box'}}>
         <div style={{width:40,height:4,background:'#ddd',borderRadius:2,margin:'0 auto 18px'}}/>
-        <div style={{fontWeight:700,fontSize:16,color:'#1a1a2e',marginBottom:18}}>🔑 비밀번호 {hasPw?'변경':'설정'}</div>
+        <div style={{fontWeight:700,fontSize:16,color:'#173f35',marginBottom:18}}>🔑 비밀번호 {hasPw?'변경':'설정'}</div>
         {err&&<div style={{background:'#fdf2f2',border:'1px solid #f5c6c6',borderRadius:8,padding:'10px 14px',marginBottom:14,fontSize:13,color:'#c0392b'}}>{err}</div>}
         {hasPw&&<><div style={{fontSize:12,color:'#888',marginBottom:4}}>현재 비밀번호</div><input type="password" value={cur} onChange={e=>setCur(e.target.value)} placeholder="현재 비밀번호" style={IS} autoComplete="current-password"/></>}
         <div style={{fontSize:12,color:'#888',marginBottom:4}}>새 비밀번호</div>
         <input type="password" value={next1} onChange={e=>setNext1(e.target.value)} placeholder="새 비밀번호" style={IS} autoComplete="new-password"/>
         <div style={{fontSize:12,color:'#888',marginBottom:4}}>새 비밀번호 확인</div>
         <input type="password" value={next2} onChange={e=>setNext2(e.target.value)} onKeyDown={e=>e.key==='Enter'&&save()} placeholder="비밀번호 재입력" style={{...IS,marginBottom:16}} autoComplete="new-password"/>
-        <button onClick={save} style={{width:'100%',padding:'13px',border:'none',borderRadius:10,background:'#1a1a2e',color:'#fff',fontSize:15,fontWeight:700,cursor:'pointer',marginBottom:8}}>저장</button>
+        <button onClick={save} style={{width:'100%',padding:'13px',border:'none',borderRadius:10,background:'#173f35',color:'#fff',fontSize:15,fontWeight:700,cursor:'pointer',marginBottom:8}}>저장</button>
         {hasPw&&<button onClick={removePw} style={{width:'100%',padding:'11px',border:'1px solid #fcc',borderRadius:10,background:'#fff',color:'#c0392b',fontSize:14,cursor:'pointer',marginBottom:8}}>비밀번호 해제</button>}
         <button onClick={onClose} style={{width:'100%',padding:'11px',border:'1px solid #ddd',borderRadius:10,background:'#fff',color:'#555',fontSize:14,cursor:'pointer'}}>취소</button>
       </div>
@@ -73,14 +73,14 @@ function LockScreen({onUnlock}) {
 
   const IS={width:'100%',padding:'14px',border:'2px solid #e0e0e0',borderRadius:10,fontSize:20,textAlign:'center',letterSpacing:8,boxSizing:'border-box',marginBottom:12,fontFamily:'inherit',outline:'none'};
   const IS2={...IS,letterSpacing:2,fontSize:15,textAlign:'left'};
-  const BTN={width:'100%',padding:'14px',border:'none',borderRadius:10,background:'#1a1a2e',color:'#fff',fontSize:15,fontWeight:700,cursor:'pointer',marginBottom:8};
+  const BTN={width:'100%',padding:'14px',border:'none',borderRadius:10,background:'#173f35',color:'#fff',fontSize:15,fontWeight:700,cursor:'pointer',marginBottom:8};
 
   return (
-    <div style={{position:'fixed',inset:0,background:'#1a1a2e',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:24,zIndex:999}}>
+    <div style={{position:'fixed',inset:0,background:'#173f35',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:24,zIndex:999}}>
       <div style={{background:'#fff',borderRadius:20,padding:'36px 28px',width:'100%',maxWidth:360,boxShadow:'0 20px 60px rgba(0,0,0,0.5)'}}>
         <div style={{textAlign:'center',marginBottom:24}}>
           <div style={{fontSize:48,marginBottom:10}}>🔒</div>
-          <div style={{fontSize:22,fontWeight:700,color:'#1a1a2e'}}>업무수첩</div>
+          <div style={{fontSize:22,fontWeight:700,color:'#173f35'}}>업무수첩</div>
           <div style={{fontSize:13,color:'#aaa',marginTop:6}}>{mode==='setup'?'처음 사용하시는군요! 비밀번호를 설정해주세요':'비밀번호를 입력해주세요'}</div>
         </div>
         {err&&<div style={{background:'#fdf2f2',border:'1px solid #f5c6c6',borderRadius:8,padding:'10px 14px',marginBottom:14,fontSize:13,color:'#c0392b',textAlign:'center'}}>{err}</div>}
@@ -189,7 +189,7 @@ function AuthGate() {
   return (
     <div style={{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"#f2f2ef",padding:20,fontFamily:"'Noto Sans KR','Apple SD Gothic Neo',sans-serif"}}>
       <div style={{width:"100%",maxWidth:380,background:"#fff",borderRadius:18,padding:24,boxShadow:"0 12px 40px rgba(0,0,0,0.12)"}}>
-        <div style={{fontSize:24,fontWeight:800,color:"#1a1a2e",marginBottom:6}}>📋 업무수첩</div>
+        <div style={{fontSize:24,fontWeight:800,color:"#173f35",marginBottom:6}}>📋 업무수첩</div>
         <div style={{fontSize:13,color:"#777",lineHeight:1.6,marginBottom:18}}>{mode==="reset"?"가입한 이메일로 비밀번호 재설정 링크를 보내드립니다. 기존 메모는 유지됩니다.":mode==="recovery"?"새 계정 비밀번호를 설정해 주세요.":"이제 업무수첩은 로그인 계정별로 안전하게 동기화됩니다."}</div>
         {mode!=="recovery"&&<input type="email" aria-label="이메일" value={email} onChange={e=>setEmail(e.target.value)} placeholder="이메일" autoComplete="email" onKeyDown={e=>mode==="reset"&&e.key==="Enter"&&submit()}
           style={{width:"100%",padding:"12px",border:"1px solid #ddd",borderRadius:10,marginBottom:10,fontSize:14}}/>}
@@ -198,7 +198,7 @@ function AuthGate() {
           style={{width:"100%",padding:"12px",border:"1px solid #ddd",borderRadius:10,marginBottom:12,fontSize:14}}/>}
         {mode==="recovery"&&<input type="password" aria-label="새 비밀번호 확인" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} onKeyDown={e=>e.key==="Enter"&&submit()} placeholder="새 비밀번호 확인" autoComplete="new-password" style={{width:"100%",padding:12,border:"1px solid #ddd",borderRadius:10,marginBottom:12,fontSize:14}}/>}
         {msg&&<div style={{fontSize:12,color:msg.includes("발송")?"#27ae60":"#c0392b",lineHeight:1.5,marginBottom:10}}>{msg}</div>}
-        <button onClick={submit} disabled={busy} style={{width:"100%",padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:800,cursor:busy?"default":"pointer",opacity:busy?0.7:1}}>
+        <button onClick={submit} disabled={busy} style={{width:"100%",padding:"13px",border:"none",borderRadius:10,background:"#173f35",color:"#fff",fontSize:15,fontWeight:800,cursor:busy?"default":"pointer",opacity:busy?0.7:1}}>
           {busy?"처리 중...":mode==="reset"?"재설정 메일 보내기":mode==="recovery"?"새 비밀번호 저장":mode==="signup"?"회원가입":"로그인"}
         </button>
         {(mode==="signin"||mode==="signup")&&<button disabled={busy} onClick={()=>{setMode(m=>m==="signup"?"signin":"signup");setMsg("");}} style={{width:"100%",marginTop:10,padding:"11px",border:"1px solid #ddd",borderRadius:10,background:"#fff",color:"#555",fontSize:13,cursor:"pointer"}}>
