@@ -437,6 +437,59 @@ function fmtRecordDay(day) {
   const label = (y === new Date().getFullYear() ? "" : y + "년 ") + `${m}월 ${d}일 (${week})`;
   return day === todayStr() ? label + " · 오늘" : label;
 }
+
+// ── 기록 검색 ──────────────────────────────────────────────
+// 손으로 쓴 수첩을 옮기다 보면 띄어쓰기가 제각각이라, 띄어쓰기를 무시하고 비교한다.
+// 여러 단어를 넣으면 각 단어가 (어느 칸이든) 모두 들어 있는 기록만 찾는다.
+function normalizeSearchText(text) {
+  return String(text || "").normalize("NFC").toLowerCase();
+}
+function searchTerms(query) {
+  return normalizeSearchText(query).split(/\s+/).filter(Boolean);
+}
+// text 안에서 term을 띄어쓰기 무시하고 찾아 원문 위치 {start,end}를 돌려준다.
+function findSpaced(text, term) {
+  const source = String(text || "").normalize("NFC");
+  const lower = source.toLowerCase();
+  const src = lower.length === source.length ? lower : source;
+  let compact = "";
+  const positions = [];
+  for (let i = 0; i < src.length; i++) if (!/\s/.test(src[i])) {
+    compact += src[i];
+    positions.push(i);
+  }
+  const needle = term.replace(/\s+/g, "");
+  if (!needle) return null;
+  const at = compact.indexOf(needle);
+  return at < 0 ? null : {
+    start: positions[at],
+    end: positions[at + needle.length - 1] + 1
+  };
+}
+// 검색어에 맞으면 {snippet}을, 아니면 null을 돌려준다. extra에는 분류 이름처럼 기록 밖 정보를 넣는다.
+function matchRecord(entry, terms, extra = []) {
+  const fields = [entry.title, entry.body, ...(entry.tags || []), ...(entry.followUps || []).map(a => a?.text), ...(entry.attachments || []).map(a => a?.name), ...extra];
+  if (!terms.length || !terms.every(term => fields.some(field => findSpaced(field, term)))) return null;
+  const body = String(entry.body || "").normalize("NFC").replace(/\s+/g, " ");
+  // 내용 미리보기: 검색어 전체 → 긴 단어 순으로 처음 찾은 곳을 보여준다
+  let hit = null;
+  for (const term of [terms.join(""), ...[...terms].sort((a, b) => b.length - a.length)]) {
+    hit = findSpaced(body, term);
+    if (hit) break;
+  }
+  if (!hit) return {
+    snippet: null
+  };
+  const start = Math.max(0, hit.start - 28),
+    end = Math.min(body.length, hit.end + 64);
+  return {
+    snippet: {
+      before: (start ? "…" : "") + body.slice(start, hit.start),
+      match: body.slice(hit.start, hit.end),
+      after: body.slice(hit.end, end) + (end < body.length ? "…" : "")
+    }
+  };
+}
 const fmtTs = ts => {
   const d = new Date(ts);
   return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -1500,6 +1553,15 @@ function readEntryDraft(key) {
   }
 }
 
+// 제목을 비워 두면 내용의 첫 줄(최대 40자)을 제목으로 쓴다
+function titleFromBody(body) {
+  const line = String(body || "").split("\n").map(part => part.trim()).find(Boolean) || "";
+  return line.length > 40 ? line.slice(0, 40) + "…" : line;
+}
+function entryTitle(form) {
+  return (form.title || "").trim() ? form.title : titleFromBody(form.body);
+}
+
 // 이 기기에 남아 있는 작성 중 초안 목록 (저장하지 않고 닫은 글)
 function listEntryDrafts(userId, entries = []) {
   const drafts = [];
@@ -1567,7 +1629,7 @@ function DraftShelf({
     }
   }, drafts.map(d => {
     const kind = d.entryId == null ? "새 기록" : d.missing ? "원본 삭제됨" : "수정 중";
-    const title = d.form.title.trim() || (d.form.body || "").trim().split("\n")[0].slice(0, 40) || "(내용 없음)";
+    const title = entryTitle(d.form) || "(내용 없음)";
     return /*#__PURE__*/React.createElement("button", {
       key: d.key,
       type: "button",
@@ -1675,7 +1737,7 @@ function EntryModal({
     } : current;
   }
   async function saveEntry() {
-    if (saving || uploading || !latest.current.form.title.trim()) return;
+    if (saving || uploading || !entryTitle(latest.current.form)) return;
     if (latest.current.form.followUps?.some(a => !a.text.trim())) {
       setSaveError("빈 후속 조치에 내용을 입력하거나 해당 줄을 삭제해 주세요.");
       return;
@@ -1683,7 +1745,11 @@ function EntryModal({
     setSaving(true);
     setSaveError("");
     try {
-      await onSubmit(withPendingTag(latest.current.form, latest.current.tagInput));
+      const ready = withPendingTag(latest.current.form, latest.current.tagInput);
+      await onSubmit({
+        ...ready,
+        title: entryTitle(ready)
+      });
       clearDraft();
       onClose();
     } catch (error) {
@@ -1853,10 +1919,11 @@ function EntryModal({
   }, cats.map(c => /*#__PURE__*/React.createElement("option", {
     key: c.id,
     value: c.id
-  }, c.icon, " ", c.label))))), /*#__PURE__*/React.createElement(Lbl, null, "\uC81C\uBAA9 *"), /*#__PURE__*/React.createElement("input", {
+  }, c.icon, " ", c.label))))), /*#__PURE__*/React.createElement(Lbl, null, "\uC81C\uBAA9"), /*#__PURE__*/React.createElement("input", {
+    "aria-label": "\uC81C\uBAA9",
     value: form.title,
     onChange: e => f("title", e.target.value),
-    placeholder: "\uC81C\uBAA9\uC744 \uC785\uB825\uD558\uC138\uC694",
+    placeholder: "\uBE44\uC6CC \uB450\uBA74 \uB0B4\uC6A9 \uCCAB \uC904\uB85C \uC800\uC7A5",
     style: {
       width: "100%",
       padding: "11px 10px",
@@ -2205,7 +2272,7 @@ function EntryModal({
     }
   }, "\uB2EB\uAE30"), /*#__PURE__*/React.createElement("button", {
     onClick: saveEntry,
-    disabled: busy || !form.title.trim(),
+    disabled: busy || !entryTitle(form),
     style: {
       flex: 2,
       padding: "13px",
@@ -5137,22 +5204,14 @@ function App({
     setStatusFilter(value);
     setSelected(new Set());
   }
-  const query = search.trim().replace(/\s+/g, " ").toLowerCase();
+  const terms = searchTerms(search);
+  const query = terms.join(" ");
   const snippets = new Map();
   const filtered = (query ? liveEntries : statusEntries).filter(e => {
     if (!query) return catFilter === "all" || e.category === catFilter;
-    const body = (e.body || "").replace(/\s+/g, " ");
-    const index = body.toLowerCase().indexOf(query);
-    if (index >= 0) {
-      const start = Math.max(0, index - 28);
-      const end = Math.min(body.length, index + query.length + 64);
-      snippets.set(e.id, {
-        before: (start ? "…" : "") + body.slice(start, index),
-        match: body.slice(index, index + query.length),
-        after: body.slice(index + query.length, end) + (end < body.length ? "…" : "")
-      });
-    }
-    return index >= 0 || [e.title, ...(e.tags || []), ...(e.followUps || []).map(a => a.text)].some(value => (value || "").toLowerCase().includes(query));
+    const found = matchRecord(e, terms, [cats.find(c => c.id === e.category)?.label]);
+    if (found?.snippet) snippets.set(e.id, found.snippet);
+    return !!found;
   }).sort((a, b) => {
     // 최신순/오래된순은 수첩에 적은 날짜(작성 날짜) 기준, 같은 날짜 안에서는 수정 시각 기준
     if (sortBy === "date_desc") return recordDay(b).localeCompare(recordDay(a)) || (b.updatedAt || 0) - (a.updatedAt || 0);
@@ -5644,7 +5703,7 @@ function App({
       setSearch(e.target.value);
       setSelected(new Set());
     },
-    placeholder: "\uB2E8\uC5B4\uB85C \uAE30\uB85D \uCC3E\uAE30 (\uC81C\uBAA9\xB7\uB0B4\uC6A9\xB7\uD0DC\uADF8)",
+    placeholder: "\uB2E8\uC5B4\uB85C \uAE30\uB85D \uCC3E\uAE30 (\uB744\uC5B4\uC4F0\uAE30 \uBB34\uAD00)",
     style: {
       width: "100%",
       padding: "13px 12px 13px 40px",

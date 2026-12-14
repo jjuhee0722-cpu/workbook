@@ -22,7 +22,7 @@ async sbPullRows(){return {entries:[],contacts:[],cats:context.DEFAULT_CATS};},
 sbPushRows(_id,entries){pushed=entries;return new Promise(resolve=>pushResolve=resolve);},
 };
 for(const name of ['Card','Empty','DateView','TagView','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen','SelectionBar','DraftShelf'])context[name]=function(){};
-runInNewContext(transform(extractFunctions(source,['recordDay','fmtRecordDay'])+'\n'+app,{presets:['react']}).code+'\nthis.App=App;',context);
+runInNewContext(transform(extractFunctions(source,['recordDay','fmtRecordDay','normalizeSearchText','searchTerms','findSpaced','matchRecord'])+'\n'+app,{presets:['react']}).code+'\nthis.App=App;',context);
 function render(){cursor=0;refCursor=0;const tree=context.App({user:{id:'test',email:'test@example.com'}});dataEffect?.();return tree;}
 function nodes(t){return t&&typeof t==='object'?[t,...(t.children||[]).flat(Infinity).flatMap(nodes)]:[];}
 let tree=render();const toggle=nodes(tree).find(n=>n.type===context.Card).props.onToggle;toggle('a');render();

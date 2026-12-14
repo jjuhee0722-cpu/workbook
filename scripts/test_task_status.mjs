@@ -28,7 +28,7 @@ DEFAULT_CATS:[{id:'task',label:'할 일',color:'#123456'},{id:'meeting',label:'�
 pad:n=>String(n).padStart(2,'0'),todayStr:()=>'2026-12-14',
 isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},NAV_TABS:[],colorToBg:c=>c+'18',fmtTs:String,
 };
-const helpers=extractFunctions(html,['recordDay','fmtRecordDay','readEntryDraft','listEntryDrafts']);
+const helpers=extractFunctions(html,['recordDay','fmtRecordDay','readEntryDraft','titleFromBody','entryTitle','listEntryDrafts','normalizeSearchText','searchTerms','findSpaced','matchRecord']);
 for(const name of ['DraftShelf','Card','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
 runInNewContext(transform(helpers+'\n'+selectionBar+'\n'+app,{presets:['react']}).code+'\nthis.renderApp=App;this.renderBar=SelectionBar;',context);
 function render(){cursor=0;return context.renderApp({user:{id:'test',email:'test@example.com'}});}
@@ -73,6 +73,19 @@ assert.equal(cards(tree)[0].props.snippet.match,'들은 단서');
 assert.ok(!nodes(tree).some(n=>n.props['aria-label']==='기록 필터'));
 setQuery('회의');assert.equal(cards(render()).length,2);
 setQuery('삭제');assert.equal(cards(render()).length,0);
+// 띄어쓰기 무시: "들은단서"로 "들은 단서"를 찾고, 원문 그대로 강조한다
+setQuery('들은단서');tree=render();assert.equal(cards(tree).length,1);assert.equal(cards(tree)[0].props.snippet.match,'들은 단서');
+// 여러 단어: 각 단어가 어느 칸에든 모두 있어야 한다 (제목 "수첩 기록" + 태그 "회의")
+setQuery('수첩  회의');assert.deepEqual(cards(render()).map(c=>c.props.entry.id),['m']);
+setQuery('회의 단서');assert.deepEqual(cards(render()).map(c=>c.props.entry.id),['b']);
+setQuery('단서 없음');assert.equal(cards(render()).length,0);
+// 분류 이름, 첨부 파일 이름, 대소문자·한글 조합형(NFD)도 찾는다
+const rec={title:'제목',body:'Body Text',attachments:[{name:'견적서_v2.pdf'}]};
+assert.ok(context.matchRecord(rec,context.searchTerms('견적서'),[]));
+assert.ok(context.matchRecord(rec,context.searchTerms('bodytext'),[]));
+assert.ok(context.matchRecord(rec,context.searchTerms('안건'),['안건']));
+assert.ok(context.matchRecord(rec,context.searchTerms('제목'.normalize('NFD')),[]));
+assert.equal(context.matchRecord(rec,context.searchTerms('견적서 회의'),[]),null);
 setQuery('');assert.equal(cards(render())[0].props.entry.category,'task');
 // 초안 이어 쓰기: 새 기록 초안은 새 작성창, 기존 기록 초안은 그 기록의 작성창을 연다
 const editor=()=>nodes(render()).find(n=>n.type===context.EntryModal);
@@ -95,4 +108,4 @@ nodes(render()).find(n=>n.props["aria-label"]==="견적 요청 완료").props.on
 assert.ok(!nodes(render()).some(n=>n.props["aria-label"]==="견적 요청 완료"));
 assert.equal(state[0].find(e=>e.id==="m").title,"수첩 기록");
 assert.equal(state[0].find(e=>e.id==="m").followUps[0].done,true);
-console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, bulk completion, global search, excerpts and filter restoration passed.');
+console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, bulk completion, spacing-insensitive multi-word search, excerpts and filter restoration passed.');

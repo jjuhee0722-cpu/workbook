@@ -180,6 +180,46 @@ function fmtRecordDay(day) {
   const label = (y===new Date().getFullYear()?"":y+"년 ")+`${m}월 ${d}일 (${week})`;
   return day===todayStr() ? label+" · 오늘" : label;
 }
+
+// ── 기록 검색 ──────────────────────────────────────────────
+// 손으로 쓴 수첩을 옮기다 보면 띄어쓰기가 제각각이라, 띄어쓰기를 무시하고 비교한다.
+// 여러 단어를 넣으면 각 단어가 (어느 칸이든) 모두 들어 있는 기록만 찾는다.
+function normalizeSearchText(text) {
+  return String(text||"").normalize("NFC").toLowerCase();
+}
+function searchTerms(query) {
+  return normalizeSearchText(query).split(/\s+/).filter(Boolean);
+}
+// text 안에서 term을 띄어쓰기 무시하고 찾아 원문 위치 {start,end}를 돌려준다.
+function findSpaced(text, term) {
+  const source=String(text||"").normalize("NFC");
+  const lower=source.toLowerCase();
+  const src=lower.length===source.length?lower:source;
+  let compact="";
+  const positions=[];
+  for(let i=0;i<src.length;i++) if(!/\s/.test(src[i])) { compact+=src[i]; positions.push(i); }
+  const needle=term.replace(/\s+/g,"");
+  if(!needle) return null;
+  const at=compact.indexOf(needle);
+  return at<0 ? null : {start:positions[at], end:positions[at+needle.length-1]+1};
+}
+// 검색어에 맞으면 {snippet}을, 아니면 null을 돌려준다. extra에는 분류 이름처럼 기록 밖 정보를 넣는다.
+function matchRecord(entry, terms, extra=[]) {
+  const fields=[entry.title, entry.body, ...(entry.tags||[]), ...(entry.followUps||[]).map(a=>a?.text),
+    ...(entry.attachments||[]).map(a=>a?.name), ...extra];
+  if(!terms.length || !terms.every(term=>fields.some(field=>findSpaced(field,term)))) return null;
+  const body=String(entry.body||"").normalize("NFC").replace(/\s+/g," ");
+  // 내용 미리보기: 검색어 전체 → 긴 단어 순으로 처음 찾은 곳을 보여준다
+  let hit=null;
+  for(const term of [terms.join(""), ...[...terms].sort((a,b)=>b.length-a.length)]) { hit=findSpaced(body,term); if(hit) break; }
+  if(!hit) return {snippet:null};
+  const start=Math.max(0,hit.start-28), end=Math.min(body.length,hit.end+64);
+  return {snippet:{
+    before:(start?"…":"")+body.slice(start,hit.start),
+    match:body.slice(hit.start,hit.end),
+    after:body.slice(hit.end,end)+(end<body.length?"…":""),
+  }};
+}
 const fmtTs    = ts => { const d=new Date(ts); return `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const uid      = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 

@@ -40,7 +40,7 @@ function render(userId="first", initial=blank){
 function nodes(tree){
   return tree&&typeof tree==="object"?[tree,...(tree.children||[]).flat(Infinity).flatMap(nodes)]:[];
 }
-const title=tree=>nodes(tree).find(n=>n.props.placeholder==="제목을 입력하세요");
+const title=tree=>nodes(tree).find(n=>n.props["aria-label"]==="제목");
 const memo=tree=>nodes(tree).find(n=>n.type===context.MemoEditor);
 const button=(tree,label)=>nodes(tree).find(n=>n.type==="button"&&n.children.includes(label));
 let tree=render("first",{...blank,date:"2026-12-11"});
@@ -48,7 +48,7 @@ assert.equal(button(tree,"메모").props["aria-pressed"],true);
 // 작성창 순서: 날짜 → 제목 → 내용 → 태그, 메모는 마감기한 없음, 저장 버튼은 스크롤 영역 밖 하단 고정
 const order=nodes(tree);
 const at=pred=>order.findIndex(pred);
-const dateAt=at(n=>n.props["aria-label"]==="기록일"),titleAt=at(n=>n.props.placeholder==="제목을 입력하세요"),memoAt=at(n=>n.type===context.MemoEditor),tagAt=at(n=>n.props.placeholder==="#태그 입력 후 Enter");
+const dateAt=at(n=>n.props["aria-label"]==="기록일"),titleAt=at(n=>n.props["aria-label"]==="제목"),memoAt=at(n=>n.type===context.MemoEditor),tagAt=at(n=>n.props.placeholder==="#태그 입력 후 Enter");
 assert.ok(dateAt>=0&&dateAt<titleAt&&titleAt<memoAt&&memoAt<tagAt,[dateAt,titleAt,memoAt,tagAt].join());
 assert.ok(!order.some(n=>n.props["aria-label"]==="마감기한"),"memo hides deadline");
 const scrollBody=order.find(n=>n.props.style?.overflowY==="auto");
@@ -83,4 +83,15 @@ assert.equal(submitted.title,"작성 중");
 assert.equal(submitted.tags[0],"초안");
 assert.equal(storage.size,0);
 assert.equal(closed,2);
-console.log("OK: draft recovery, scope isolation, backdrop, and save failure checks passed.");
+// 제목 없이 저장: 제목과 내용이 모두 비면 저장 불가, 제목을 비우면 내용 첫 줄이 제목이 된다
+state=[];
+tree=render();
+assert.equal(button(tree,"저장").props.disabled,true);
+memo(tree).props.onChange({body:"\n  김과장 통화 납품 일정  \n둘째 줄",bodyHtml:""});
+tree=render();
+assert.equal(button(tree,"저장").props.disabled,false);
+await button(tree,"저장").props.onClick();
+assert.equal(submitted.title,"김과장 통화 납품 일정");
+assert.equal(submitted.body,"\n  김과장 통화 납품 일정  \n둘째 줄");
+assert.equal(context.titleFromBody("가".repeat(45)),"가".repeat(40)+"…");
+console.log("OK: draft recovery, scope isolation, backdrop, save failure and untitled save checks passed.");

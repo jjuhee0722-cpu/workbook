@@ -208,6 +208,15 @@ function readEntryDraft(key) {
   }
 }
 
+// 제목을 비워 두면 내용의 첫 줄(최대 40자)을 제목으로 쓴다
+function titleFromBody(body) {
+  const line=String(body||"").split("\n").map(part=>part.trim()).find(Boolean)||"";
+  return line.length>40?line.slice(0,40)+"…":line;
+}
+function entryTitle(form) {
+  return (form.title||"").trim()?form.title:titleFromBody(form.body);
+}
+
 // 이 기기에 남아 있는 작성 중 초안 목록 (저장하지 않고 닫은 글)
 function listEntryDrafts(userId, entries=[]) {
   const drafts=[];
@@ -235,7 +244,7 @@ function DraftShelf({drafts,onOpen}) {
       <div style={{display:"flex",flexDirection:"column",gap:4}}>
         {drafts.map(d=>{
           const kind=d.entryId==null?"새 기록":d.missing?"원본 삭제됨":"수정 중";
-          const title=d.form.title.trim()||(d.form.body||"").trim().split("\n")[0].slice(0,40)||"(내용 없음)";
+          const title=entryTitle(d.form)||"(내용 없음)";
           return <button key={d.key} type="button" onClick={()=>onOpen(d)} style={{display:"flex",gap:8,alignItems:"baseline",width:"100%",padding:"8px 6px",border:0,borderTop:"1px solid #f0e2b8",background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit"}}>
             <span style={{flexShrink:0,fontSize:11,fontWeight:700,color:d.missing?"#a3281e":"#7a5a00"}}>{kind}</span>
             <span style={{flex:1,minWidth:0,fontSize:14,color:"#1a1a2e",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{title}</span>
@@ -286,12 +295,13 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
     return tag&&!tags.includes(tag)?{...current,tags:[...tags,tag]}:current;
   }
   async function saveEntry() {
-    if(saving||uploading||!latest.current.form.title.trim()) return;
+    if(saving||uploading||!entryTitle(latest.current.form)) return;
     if(latest.current.form.followUps?.some(a=>!a.text.trim())){setSaveError("빈 후속 조치에 내용을 입력하거나 해당 줄을 삭제해 주세요.");return;}
     setSaving(true);
     setSaveError("");
     try {
-      await onSubmit(withPendingTag(latest.current.form,latest.current.tagInput));
+      const ready=withPendingTag(latest.current.form,latest.current.tagInput);
+      await onSubmit({...ready,title:entryTitle(ready)});
       clearDraft();
       onClose();
     } catch(error) {
@@ -338,8 +348,8 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
           </MobSelect></div>
         </div>
 
-        <Lbl>제목 *</Lbl>
-        <input value={form.title} onChange={e=>f("title",e.target.value)} placeholder="제목을 입력하세요"
+        <Lbl>제목</Lbl>
+        <input aria-label="제목" value={form.title} onChange={e=>f("title",e.target.value)} placeholder="비워 두면 내용 첫 줄로 저장"
           style={{width:"100%",padding:"11px 10px",border:"1px solid #ddd",borderRadius:8,fontSize:16,boxSizing:"border-box",marginBottom:12}}/>
 
         <Lbl>내용</Lbl>
@@ -407,7 +417,7 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
           <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
             {draftStatus&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm("작성 중인 초안을 삭제할까요?")){clearDraft();onClose();}}} style={{padding:"10px",border:0,background:"transparent",color:"#a3281e",cursor:"pointer"}}>초안 삭제</button>}
             <button onClick={closeEditor} disabled={busy} style={{flex:1,padding:"13px",border:"1px solid #ddd",borderRadius:10,background:"#fff",fontSize:15,cursor:"pointer",color:"#555"}}>닫기</button>
-            <button onClick={saveEntry} disabled={busy||!form.title.trim()} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{saving?"저장 중…":initial.id?"수정 완료":"저장"}</button>
+            <button onClick={saveEntry} disabled={busy||!entryTitle(form)} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{saving?"저장 중…":initial.id?"수정 완료":"저장"}</button>
           </div>
         </div>
       </div>

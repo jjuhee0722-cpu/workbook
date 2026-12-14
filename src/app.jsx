@@ -359,22 +359,14 @@ function App({user}) {
   const filterScope=tab==="list"?liveEntries.filter(e=>catFilter==="all"||e.category===catFilter):liveEntries;
   const statusCounts=Object.fromEntries(statusOptions.map(([value])=>[value,filterScope.filter(e=>matchesStatus(e,value)).length]));
   function changeStatusFilter(value){setStatusFilter(value);setSelected(new Set());}
-  const query=search.trim().replace(/\s+/g," ").toLowerCase();
+  const terms=searchTerms(search);
+  const query=terms.join(" ");
   const snippets=new Map();
   const filtered=(query?liveEntries:statusEntries).filter(e=>{
     if(!query) return catFilter==="all"||e.category===catFilter;
-    const body=(e.body||"").replace(/\s+/g," ");
-    const index=body.toLowerCase().indexOf(query);
-    if(index>=0){
-      const start=Math.max(0,index-28);
-      const end=Math.min(body.length,index+query.length+64);
-      snippets.set(e.id,{
-        before:(start?"…":"")+body.slice(start,index),
-        match:body.slice(index,index+query.length),
-        after:body.slice(index+query.length,end)+(end<body.length?"…":""),
-      });
-    }
-    return index>=0 || [e.title,...(e.tags||[]),...(e.followUps||[]).map(a=>a.text)].some(value=>(value||"").toLowerCase().includes(query));
+    const found=matchRecord(e,terms,[cats.find(c=>c.id===e.category)?.label]);
+    if(found?.snippet) snippets.set(e.id,found.snippet);
+    return !!found;
   }).sort((a,b)=>{
     // 최신순/오래된순은 수첩에 적은 날짜(작성 날짜) 기준, 같은 날짜 안에서는 수정 시각 기준
     if(sortBy==="date_desc") return recordDay(b).localeCompare(recordDay(a))||(b.updatedAt||0)-(a.updatedAt||0);
@@ -509,7 +501,7 @@ function App({user}) {
         {tab==="list"&&(
           <div style={{position:"relative",marginBottom:12}}>
             <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"#888",fontSize:16,pointerEvents:"none"}}>🔍</span>
-            <input type="search" aria-label="전체 기록 검색" value={search} onChange={e=>{setSearch(e.target.value);setSelected(new Set());}} placeholder="단어로 기록 찾기 (제목·내용·태그)" style={{width:"100%",padding:"13px 12px 13px 40px",border:"1.5px solid #c9c9c2",borderRadius:10,fontSize:16,background:"#fff",boxSizing:"border-box"}}/>
+            <input type="search" aria-label="전체 기록 검색" value={search} onChange={e=>{setSearch(e.target.value);setSelected(new Set());}} placeholder="단어로 기록 찾기 (띄어쓰기 무관)" style={{width:"100%",padding:"13px 12px 13px 40px",border:"1.5px solid #c9c9c2",borderRadius:10,fontSize:16,background:"#fff",boxSizing:"border-box"}}/>
           </div>
         )}
         {tab==="list"&&!query&&<DraftShelf drafts={drafts} onOpen={openDraft}/>}
