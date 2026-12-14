@@ -3970,8 +3970,7 @@ function DateView({
   selected,
   onSelect,
   onDelete,
-  onToggle,
-  statusLabel = "미완료"
+  onToggle
 }) {
   const [month, setMonth] = useState(() => todayStr().slice(0, 7));
   const [selectedDate, setDay] = useState(todayStr());
@@ -4032,7 +4031,7 @@ function DateView({
       color: "#888",
       marginTop: 3
     }
-  }, "\uAE30\uB85D\uC77C \uAE30\uC900 \xB7 ", statusLabel)), /*#__PURE__*/React.createElement("button", {
+  }, "\uAE30\uB85D\uC77C \uAE30\uC900")), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
       setMonth(today.slice(0, 7));
       setSelectedDate(today);
@@ -4219,7 +4218,7 @@ function DateView({
     onDelete: onDelete,
     onToggle: onToggle
   }))) : /*#__PURE__*/React.createElement(Empty, {
-    text: "이 날짜에 작성된 " + statusLabel + " 업무가 없습니다."
+    text: "이 날짜에 작성된 기록이 없습니다."
   })));
 }
 function TagView({
@@ -5273,7 +5272,6 @@ function App({
   const [calendarDate, setCalendarDate] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [sortBy, setSortBy] = useState("date_desc");
   const [actionSort, setActionSort] = useState("priority");
   const [actionPriority, setActionPriority] = useState("all");
@@ -5809,26 +5807,10 @@ function App({
     counts[c.id] = liveEntries.filter(e => e.category === c.id).length;
   });
   const totalActive = pendingActions(liveEntries).length;
-
-  // 기록 화면은 유형별로만 나눈다. 미완료/완료 관리는 할 일 탭에서 한다.
-  const statusOptions = [["all", "전체"], ["memo", "메모"], ["task", "할 일"]];
-  const statusLabel = (statusOptions.find(([value]) => value === statusFilter) || statusOptions[0])[1];
-  function matchesStatus(entry, status) {
-    if (status === "memo") return !isTask(entry);
-    if (status === "task") return isTask(entry);
-    return true;
-  }
-  const statusEntries = liveEntries.filter(e => matchesStatus(e, statusFilter));
-  const filterScope = tab === "list" ? liveEntries.filter(e => catFilter === "all" || e.category === catFilter) : liveEntries;
-  const statusCounts = Object.fromEntries(statusOptions.map(([value]) => [value, filterScope.filter(e => matchesStatus(e, value)).length]));
-  function changeStatusFilter(value) {
-    setStatusFilter(value);
-    setSelected(new Set());
-  }
   const terms = searchTerms(search);
   const query = terms.join(" ");
   const snippets = new Map();
-  const filtered = (query ? liveEntries : statusEntries).filter(e => {
+  const filtered = liveEntries.filter(e => {
     if (!query) return catFilter === "all" || e.category === catFilter;
     const found = matchRecord(e, terms, [cats.find(c => c.id === e.category)?.label]);
     if (found?.snippet) snippets.set(e.id, found.snippet);
@@ -6166,7 +6148,6 @@ function App({
     onClick: () => {
       setCalendarDate("");
       setCalendarVisit(v => v + 1);
-      changeStatusFilter("all");
       setTab("date");
       setShowSidebar(false);
     },
@@ -6241,7 +6222,6 @@ function App({
     onClick: () => {
       setCalendarDate("");
       setCalendarVisit(v => v + 1);
-      changeStatusFilter("all");
       setTab("date");
     },
     style: {
@@ -6348,34 +6328,7 @@ function App({
   })), tab === "list" && !query && /*#__PURE__*/React.createElement(DraftShelf, {
     drafts: drafts,
     onOpen: openDraft
-  }), ["list", "date", "tag"].includes(tab) && !(tab === "list" && query) && /*#__PURE__*/React.createElement("div", {
-    role: "group",
-    "aria-label": "\uAE30\uB85D \uD544\uD130",
-    style: {
-      display: "flex",
-      gap: 4,
-      marginBottom: tab === "list" ? 8 : 14,
-      padding: 5,
-      background: "#e6e6e1",
-      borderRadius: 8
-    }
-  }, statusOptions.map(([value, label]) => /*#__PURE__*/React.createElement("button", {
-    key: value,
-    "aria-pressed": statusFilter === value,
-    onClick: () => changeStatusFilter(value),
-    style: {
-      flex: 1,
-      minWidth: 0,
-      padding: "10px 2px",
-      border: "none",
-      borderRadius: 6,
-      background: statusFilter === value ? "#fff" : "transparent",
-      color: statusFilter === value ? "#1a1a2e" : "#555",
-      fontSize: 12,
-      fontWeight: 700,
-      cursor: "pointer"
-    }
-  }, label, " (", statusCounts[value], ")"))), tab === "list" && /*#__PURE__*/React.createElement("div", {
+  }), tab === "list" && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",
@@ -6447,7 +6400,7 @@ function App({
   }, "\uC624\uB798\uB41C\uC21C"), /*#__PURE__*/React.createElement("option", {
     value: "priority"
   }, "\uB9C8\uAC10\uC784\uBC15\uC21C"))), tab === "list" && (filtered.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
-    text: query ? "검색 결과가 없습니다." : `${statusLabel} 기록이 없습니다.`
+    text: query ? "검색 결과가 없습니다." : "아직 기록이 없습니다."
   }) : /*#__PURE__*/React.createElement("div", {
     style: {
       background: "#fff",
@@ -6486,8 +6439,7 @@ function App({
   }))), tab === "date" && /*#__PURE__*/React.createElement(DateView, {
     onDateChange: setCalendarDate,
     key: calendarVisit,
-    entries: statusEntries,
-    statusLabel: statusLabel,
+    entries: liveEntries,
     cats: cats,
     selected: selected,
     onSelect: toggleSelect,
@@ -6495,7 +6447,7 @@ function App({
     onDelete: deleteEntry,
     onToggle: toggleDone
   }), tab === "tag" && /*#__PURE__*/React.createElement(TagView, {
-    entries: statusEntries,
+    entries: liveEntries,
     cats: cats,
     selected: selected,
     onSelect: toggleSelect,

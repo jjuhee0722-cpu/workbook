@@ -45,27 +45,21 @@ assert.equal(headings.length,3);assert.ok(headings[0].includes('12월 14일')&&h
 // 이 기기에 남은 이 계정의 초안만 기록 화면에 보인다
 const shelf=nodes(tree).find(n=>n.type===context.DraftShelf);assert.ok(shelf);
 assert.equal(JSON.stringify(shelf.props.drafts.map(d=>[d.entryId,d.missing])),JSON.stringify([[null,false],['a',false],['c',true]]));
-// 기록 필터는 유형별(전체·메모·할 일)만 있고, 미완료/완료 버튼은 없다
-assert.equal(nodes(tree).filter(n=>n.type==='button'&&/^(전체|메모|할 일) \(/.test(n.children.join(''))).map(n=>n.children.join('')).join('|'),'전체 (3)|메모 (1)|할 일 (2)');
-assert.ok(!nodes(tree).some(n=>n.type==='button'&&/^(미완료|완료) \(/.test(n.children.join(''))));
-filter(tree,'메모');tree=render();assert.equal(cards(tree).length,1);assert.equal(cards(tree)[0].props.entry.id,'m');
-cards(tree)[0].props.onSelect('m');tree=render();
+// 기록 화면에는 유형 필터가 없다 (할 일 관리는 할 일 탭에서)
+assert.ok(!nodes(tree).some(n=>n.props['aria-label']==='기록 필터'));
+assert.ok(!nodes(tree).some(n=>n.type==='button'&&/^(전체|메모|할 일|미완료|완료) \(/.test(n.children.join(''))));
+const row=id=>cards(render()).find(c=>c.props.entry.id===id);
+row('m').props.onSelect('m');tree=render();
 assert.ok(!nodes(bar(tree)).some(n=>n.children.join('').includes('선택한 업무 완료')));
-// 할 일 필터: 완료 여부와 상관없이 할 일 기록이 모두 보이고, 선택해서 완료/되돌리기를 할 수 있다
-filter(tree,'할 일');tree=render();assert.deepEqual(cards(tree).map(c=>c.props.entry.id),['a','b']);
-cards(tree)[0].props.onSelect('a');
+row('m').props.onSelect('m');row('a').props.onSelect('a');
 tree=render();let action=nodes(bar(tree)).find(n=>n.type==='button'&&n.children.join('').includes('선택한 업무 완료'));
 assert.equal(action.props.disabled,false);action.props.onClick();
-tree=render();assert.equal(cards(tree).length,2);assert.equal(state[0].find(e=>e.id==='a').done,true);
-cards(tree)[0].props.onSelect('a');tree=render();
+tree=render();assert.equal(cards(tree).length,3);assert.equal(state[0].find(e=>e.id==='a').done,true);
+row('a').props.onSelect('a');tree=render();
 assert.ok(nodes(bar(tree)).some(n=>n.children.includes('✓ 이미 완료됨')&&n.props.disabled));
 action=nodes(bar(tree)).find(n=>n.type==='button'&&n.children.join('').includes('미완료로 되돌리기'));action.props.onClick();
 tree=render();assert.equal(state[0].find(e=>e.id==='a').done,false);
-filter(tree,'전체');tree=render();assert.equal(cards(tree).length,3);
-cards(tree)[0].props.onSelect(cards(tree)[0].props.entry.id);tree=render();bar(tree);
-filter(tree,'메모');tree=render();assert.equal(cards(tree).length,1);
 assert.ok(!nodes(tree).some(n=>n.type?.name==='SelectionBar'));
-filter(tree,'전체');tree=render();
 // 상단·하단 탭의 남은 할 일 수는 할 일 기록(미완료)만 센다: a
 assert.ok(nodes(tree).some(n=>n.children.join?.('')==='남은 할 일 1건'));
 nodes(tree).find(n=>n.type==='button'&&n.children.includes('☰')).props.onClick();
@@ -150,7 +144,7 @@ assert.equal(actionNode().props.view,"done");
 // 기록 화면: 보이는 기록 모두 선택 → 메모로 바꾸기 (다른 필드는 보존, updatedAt 갱신)
 context.NAV_TABS=[{id:'list',label:'기록'},{id:'actions',label:'할 일'}];
 nodes(nodes(render()).find(n=>n.type==='nav')).find(n=>n.type==='button'&&nodes(n).some(c=>c.children.includes('기록'))).props.onClick();
-setQuery('');filter(render(),'전체');tree=render();
+setQuery('');tree=render();
 const before=JSON.parse(JSON.stringify(state[0]));
 assert.ok(!nodes(tree).some(n=>n.type==='button'&&n.children.includes('보이는 기록 모두 선택')));
 assert.ok(cards(tree).every(c=>c.props.selectMode===false));
@@ -176,4 +170,4 @@ cards(tree)[0].props.onSelect(cards(tree)[0].props.entry.id);
 nodes(bar(render())).find(n=>n.type==='button'&&n.children.join('').startsWith('☑ 할 일로 바꾸기')).props.onClick();
 assert.equal(state[0].filter(e=>!e.deletedAt&&e.kind==='task').length,1);
 console.log('OK: bulk select and memo/task conversion passed.');
-console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, action priority filter, sorting and done view, type-only record filters, bulk completion, spacing-insensitive multi-word search, excerpts and filter restoration passed.');
+console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, action priority filter, sorting and done view, no record type filters, bulk completion, spacing-insensitive multi-word search, excerpts and filter restoration passed.');

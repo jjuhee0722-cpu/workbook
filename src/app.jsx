@@ -7,7 +7,6 @@ function App({user}) {
   const [calendarDate,setCalendarDate]=useState("");
   const [catFilter,  setCatFilter]  = useState("all");
   const [search,     setSearch]     = useState("");
-  const [statusFilter,setStatusFilter]=useState("all");
   const [sortBy,     setSortBy]     = useState("date_desc");
   const [actionSort, setActionSort] = useState("priority");
   const [actionPriority,setActionPriority]=useState("all");
@@ -353,22 +352,10 @@ function App({user}) {
   cats.forEach(c=>{counts[c.id]=liveEntries.filter(e=>e.category===c.id).length;});
   const totalActive=pendingActions(liveEntries).length;
 
-  // 기록 화면은 유형별로만 나눈다. 미완료/완료 관리는 할 일 탭에서 한다.
-  const statusOptions=[["all","전체"],["memo","메모"],["task","할 일"]];
-  const statusLabel=(statusOptions.find(([value])=>value===statusFilter)||statusOptions[0])[1];
-  function matchesStatus(entry, status){
-    if(status==="memo") return !isTask(entry);
-    if(status==="task") return isTask(entry);
-    return true;
-  }
-  const statusEntries=liveEntries.filter(e=>matchesStatus(e,statusFilter));
-  const filterScope=tab==="list"?liveEntries.filter(e=>catFilter==="all"||e.category===catFilter):liveEntries;
-  const statusCounts=Object.fromEntries(statusOptions.map(([value])=>[value,filterScope.filter(e=>matchesStatus(e,value)).length]));
-  function changeStatusFilter(value){setStatusFilter(value);setSelected(new Set());}
   const terms=searchTerms(search);
   const query=terms.join(" ");
   const snippets=new Map();
-  const filtered=(query?liveEntries:statusEntries).filter(e=>{
+  const filtered=liveEntries.filter(e=>{
     if(!query) return catFilter==="all"||e.category===catFilter;
     const found=matchRecord(e,terms,[cats.find(c=>c.id===e.category)?.label]);
     if(found?.snippet) snippets.set(e.id,found.snippet);
@@ -479,7 +466,7 @@ function App({user}) {
                 {storageGet(LS, PW_KEY)?'🔑 비밀번호 변경':'🔒 비밀번호 설정'}
               </button>
               <button onClick={()=>{setShowDiag(true);setShowSidebar(false);}} style={{width:"100%",padding:"10px",border:"1px dashed #b8d8ff",borderRadius:8,background:"#f7fbff",fontSize:13,cursor:"pointer",color:"#2980b9",fontWeight:700}}>🩺 동기화 진단</button>
-              <button onClick={()=>{setCalendarDate("");setCalendarVisit(v=>v+1);changeStatusFilter("all");setTab("date");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#444",cursor:"pointer"}}>📅 날짜별 기록</button>
+              <button onClick={()=>{setCalendarDate("");setCalendarVisit(v=>v+1);setTab("date");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#444",cursor:"pointer"}}>📅 날짜별 기록</button>
               <button onClick={()=>{setActionView("done");setSelected(new Set());setTab("actions");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>✓ 완료한 할 일 보기</button>
               <button onClick={()=>{exportXLSX(liveEntries,cats,liveContacts);setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>📊 전체 데이터 엑셀 내보내기</button>
               <button onClick={()=>{if(localDirtyRef.current){alert("저장 대기 중인 변경이 있습니다. 동기화를 완료한 뒤 로그아웃해 주세요.");return;}sb.auth.signOut();}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#666",cursor:"pointer"}}>로그아웃</button>
@@ -494,7 +481,7 @@ function App({user}) {
           <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>
             {query ? "전체 기록 검색" : (cats.find(c=>c.id===catFilter)?.label||"전체 기록")}
           </span>
-          <button onClick={()=>{setCalendarDate("");setCalendarVisit(v=>v+1);changeStatusFilter("all");setTab("date");}} style={{marginLeft:"auto",padding:6,cursor:"pointer"}}>달력</button>
+          <button onClick={()=>{setCalendarDate("");setCalendarVisit(v=>v+1);setTab("date");}} style={{marginLeft:"auto",padding:6,cursor:"pointer"}}>달력</button>
           {!query&&catFilter!=="all" && <button onClick={()=>setCatFilter("all")} style={{fontSize:11,color:"#999",background:"none",border:"none",cursor:"pointer",padding:"2px 6px"}}>✕ 전체보기</button>}
         </>}
         {tab==="date"    && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>📅 날짜별</span>}
@@ -514,10 +501,7 @@ function App({user}) {
           </div>
         )}
         {tab==="list"&&!query&&<DraftShelf drafts={drafts} onOpen={openDraft}/>}
-        {["list","date","tag"].includes(tab)&&!(tab==="list"&&query)&&<div role="group" aria-label="기록 필터" style={{display:"flex",gap:4,marginBottom:tab==="list"?8:14,padding:5,background:"#e6e6e1",borderRadius:8}}>
-          {statusOptions.map(([value,label])=><button key={value} aria-pressed={statusFilter===value} onClick={()=>changeStatusFilter(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:statusFilter===value?"#fff":"transparent",color:statusFilter===value?"#1a1a2e":"#555",fontSize:12,fontWeight:700,cursor:"pointer"}}>{label} ({statusCounts[value]})</button>)}
-        </div>}
-        {tab==="list"&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
+                {tab==="list"&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
           <span style={{display:"flex",alignItems:"center",gap:8}}>
             <span role="status" style={{fontSize:12,color:"#555"}}>{query?`검색 결과 ${filtered.length}건`:`기록 ${filtered.length}건`}</span>
             {filtered.length>0&&<button aria-pressed={selecting} onClick={()=>{if(selecting){setSelectMode(false);setSelected(new Set());}else setSelectMode(true);}} style={{padding:"5px 9px",border:"1px solid "+(selecting?"#2980b9":"#ccc"),borderRadius:7,background:selecting?"#eef4ff":"#fff",color:selecting?"#2980b9":"#555",fontSize:11,fontWeight:700,cursor:"pointer"}}>{selecting?"선택 끝":"선택"}</button>}
@@ -530,7 +514,7 @@ function App({user}) {
           </select>
         </div>}
 
-        {tab==="list"&&(filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":`${statusLabel} 기록이 없습니다.`}/>:<div style={{background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden"}}>{filtered.map((e,i)=>{
+        {tab==="list"&&(filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":"아직 기록이 없습니다."}/>:<div style={{background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden"}}>{filtered.map((e,i)=>{
           const day=recordDay(e);
           const showDay=sortBy!=="priority"&&(i===0||recordDay(filtered[i-1])!==day);
           return <React.Fragment key={e.id}>
@@ -538,8 +522,8 @@ function App({user}) {
             <NoteRow entry={e} snippet={snippets.get(e.id)} cats={cats} selectMode={selecting} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow}/>
           </React.Fragment>;
         })}</div>)}
-        {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={statusEntries} statusLabel={statusLabel} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
-        {tab==="tag"    &&<TagView  entries={statusEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
+        {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
+        {tab==="tag"    &&<TagView  entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
         {tab==="actions"&&<ActionList entries={liveEntries} cats={cats} view={actionView} onView={setActionView} sortBy={actionSort} onSort={setActionSort} priority={actionPriority} onPriority={setActionPriority} onToggleEntry={toggleDone} onToggleFollow={toggleFollow} onOpen={openEdit}/>}
         {tab==="contact"&&<ContactTab contacts={liveContacts} onSave={saveContacts} onForceSave={forceSaveContacts}/>}
       </div>

@@ -1,4 +1,4 @@
-function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle,statusLabel="미완료"}) {
+function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle}) {
   const [month,setMonth]=useState(()=>todayStr().slice(0,7));
   const [selectedDate,setDay]=useState(todayStr());
   function setSelectedDate(value){setDay(value);onDateChange?.(value);}
@@ -24,7 +24,7 @@ function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,o
   return <section aria-label="월별 업무 달력">
     <div style={{background:"#fff",border:"1px solid #e5e5df",borderRadius:16,padding:16}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
-        <div><div style={{fontSize:24,fontWeight:800,color:"#1a1a2e"}}>{year}년</div><div style={{fontSize:11,color:"#888",marginTop:3}}>기록일 기준 · {statusLabel}</div></div>
+        <div><div style={{fontSize:24,fontWeight:800,color:"#1a1a2e"}}>{year}년</div><div style={{fontSize:11,color:"#888",marginTop:3}}>기록일 기준</div></div>
         <button onClick={()=>{setMonth(today.slice(0,7));setSelectedDate(today);setShowDetails(true);}} style={{padding:"8px 13px",border:"1px solid #ddd",borderRadius:8,background:"#fff",cursor:"pointer"}}>오늘</button>
       </div>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:14}}>
@@ -53,7 +53,7 @@ function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,o
         <h3 style={{fontSize:15,color:"#1a1a2e"}}>{selectedDate} · {selectedItems.length}건</h3>
         <button onClick={()=>setShowDetails(false)} aria-label="날짜별 업무 목록 닫기" style={{padding:"8px 12px",border:"1px solid #ddd",borderRadius:8,background:"#fff",cursor:"pointer"}}>닫기 ✕</button>
       </div>
-      {selectedItems.length?<div style={{display:"flex",flexDirection:"column",gap:8}}>{selectedItems.map(e=><Card key={e.id} entry={e} cats={cats} selected={selected.has(e.id)} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} onToggle={onToggle}/>)}</div>:<Empty text={"이 날짜에 작성된 "+statusLabel+" 업무가 없습니다."}/>}
+      {selectedItems.length?<div style={{display:"flex",flexDirection:"column",gap:8}}>{selectedItems.map(e=><Card key={e.id} entry={e} cats={cats} selected={selected.has(e.id)} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} onToggle={onToggle}/>)}</div>:<Empty text={"이 날짜에 작성된 기록이 없습니다."}/>}
     </section>}
   </section>;
 }
