@@ -85,13 +85,13 @@ function Card({entry:record,snippet,cats,selected,onSelect,onEdit,onDelete,onTog
 }
 
 // ══════════════════════════════════════════════════════════
-//  남은 할 일 (할 일 기록 + 기록에 딸린 후속 조치)
+//  할 일 탭 (할 일 기록 + 기록에 딸린 후속 조치, 남은 것/완료한 것)
 // ══════════════════════════════════════════════════════════
-function pendingActions(entries) {
+function pendingActions(entries, done=false) {
   return entries.flatMap(entry=>{
     const priority=["high","mid","low"].includes(entry.priority)?entry.priority:"mid";
-    const own=isTask(entry)&&!entry.done?[{key:JSON.stringify([entry.id,null]),entry,followUp:null,text:entry.title,deadline:entry.deadline||"",priority}]:[];
-    const follows=(entry.followUps||[]).filter(a=>!a.done&&(a.text||"").trim())
+    const own=isTask(entry)&&!!entry.done===done?[{key:JSON.stringify([entry.id,null]),entry,followUp:null,text:entry.title,deadline:entry.deadline||"",priority}]:[];
+    const follows=(entry.followUps||[]).filter(a=>!!a.done===done&&(a.text||"").trim())
       .map(a=>({key:JSON.stringify([entry.id,a.id]),entry,followUp:a,text:a.text,deadline:a.deadline||"",priority}));
     return [...own,...follows];
   });
@@ -111,40 +111,46 @@ function sortActions(items, sortBy) {
   return [...items].sort((a,b)=>{ for(const compare of order){ const r=compare(a,b); if(r) return r; } return 0; });
 }
 
-function ActionList({entries,cats,sortBy,onSort,priority,onPriority,onToggleEntry,onToggleFollow,onOpen}) {
-  const all=pendingActions(entries);
+function ActionList({entries,cats,view="pending",onView,sortBy,onSort,priority,onPriority,onToggleEntry,onToggleFollow,onOpen}) {
+  const done=view==="done";
+  const all=pendingActions(entries,done);
+  const viewCounts={pending:done?pendingActions(entries).length:all.length,done:done?all.length:pendingActions(entries,true).length};
   const counts={all:all.length};
   PRIS.forEach(p=>{counts[p.id]=all.filter(item=>item.priority===p.id).length;});
   const items=sortActions(all.filter(item=>priority==="all"||item.priority===priority),sortBy);
   const priLabel=PRIS.find(p=>p.id===priority)?.label;
-  return <section aria-label="남은 할 일">
+  return <section aria-label={done?"완료한 할 일":"남은 할 일"}>
+    <div role="group" aria-label="할 일 보기" style={{display:"flex",gap:4,marginBottom:8,padding:5,background:"#e6e6e1",borderRadius:8}}>
+      {[["pending","남은 할 일"],["done","완료"]].map(([value,label])=>
+        <button key={value} aria-pressed={view===value} onClick={()=>onView(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:view===value?"#fff":"transparent",color:view===value?(value==="done"?"#16854b":"#1a1a2e"):"#555",fontSize:13,fontWeight:700,cursor:"pointer"}}>{label} ({viewCounts[value]})</button>)}
+    </div>
     <div role="group" aria-label="중요도 필터" style={{display:"flex",gap:4,marginBottom:8,padding:5,background:"#e6e6e1",borderRadius:8}}>
       {[["all","전체"],...PRIS.map(p=>[p.id,p.label])].map(([value,label])=>
         <button key={value} aria-pressed={priority===value} onClick={()=>onPriority(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:priority===value?"#fff":"transparent",color:priority===value?(PRIS.find(p=>p.id===value)?.color||"#1a1a2e"):"#555",fontSize:12,fontWeight:700,cursor:"pointer"}}>{label} ({counts[value]})</button>)}
     </div>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
-      <span role="status" style={{fontSize:12,color:"#555"}}>남은 할 일 {items.length}건</span>
+      <span role="status" style={{fontSize:12,color:"#555"}}>{done?"완료한 할 일":"남은 할 일"} {items.length}건</span>
       <select aria-label="할 일 정렬" value={sortBy} onChange={e=>onSort(e.target.value)} style={{padding:"6px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:12,background:"#fff",color:"#555"}}>
         {[["priority","중요도순"],["deadline","마감임박순"],["recent","최신순"],["oldest","오래된순"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}
       </select>
     </div>
-    {items.length===0?<Empty text={priority==="all"?"남은 할 일이 없습니다.":`${priLabel} 할 일이 없습니다.`}/>:
+    {items.length===0?<Empty text={(priority==="all"?"":priLabel+" ")+(done?"완료한 할 일이 없습니다.":"남은 할 일이 없습니다.")}/>:
     <div style={{display:"flex",flexDirection:"column",gap:8}}>
       {items.map(item=>{
         const {entry,followUp}=item;
         const cat=cats.find(c=>c.id===entry.category)||cats[0]||{color:"#888"};
         const dday=getDday(item.deadline);
-        return <div key={item.key} style={{background:"#fff",border:"1px solid #ddd",borderLeft:"4px solid "+cat.color,borderRadius:10,padding:"12px 14px",display:"flex",gap:10,alignItems:"flex-start"}}>
-          <input type="checkbox" aria-label={item.text+" 완료"} checked={false} onChange={()=>followUp?onToggleFollow(entry.id,followUp.id):onToggleEntry(entry.id)} style={{marginTop:3,flexShrink:0,width:22,height:22,accentColor:"#16854b",cursor:"pointer"}}/>
+        return <div key={item.key} style={{background:done?"#f7f7f5":"#fff",border:"1px solid "+(done?"#e5e5e0":"#ddd"),borderLeft:"4px solid "+(done?"#bbb":cat.color),borderRadius:10,padding:"12px 14px",display:"flex",gap:10,alignItems:"flex-start"}}>
+          <input type="checkbox" aria-label={done?item.text+" 미완료로 되돌리기":item.text+" 완료"} checked={done} onChange={()=>followUp?onToggleFollow(entry.id,followUp.id):onToggleEntry(entry.id)} style={{marginTop:3,flexShrink:0,width:22,height:22,accentColor:"#16854b",cursor:"pointer"}}/>
           <div style={{flex:1,minWidth:0}}>
             <div style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap",marginBottom:5}}>
               <CatBadge id={entry.category} cats={cats}/>
               <span style={{fontSize:11,color:"#555",fontWeight:600}}>{followUp?"후속 조치":"할 일"}</span>
-              <PriBadge id={item.priority}/>
+              {done?<span style={{fontSize:10,color:"#27ae60",fontWeight:700}}>✓ 완료</span>:<PriBadge id={item.priority}/>}
               {entry.date&&<span style={{fontSize:10,color:"#999"}}>{"📅 "+entry.date}</span>}
-              {item.deadline&&dday&&<span style={{fontSize:10,fontWeight:700,color:dday.color,background:dday.color+"22",padding:"2px 7px",borderRadius:8}}>{"🗓 "+item.deadline+" ("+dday.label+")"}</span>}
+              {!done&&item.deadline&&dday&&<span style={{fontSize:10,fontWeight:700,color:dday.color,background:dday.color+"22",padding:"2px 7px",borderRadius:8}}>{"🗓 "+item.deadline+" ("+dday.label+")"}</span>}
             </div>
-            <button type="button" onClick={()=>onOpen(entry)} style={{display:"block",width:"100%",padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit",fontSize:15,fontWeight:700,lineHeight:1.5,wordBreak:"break-word",color:"#1a1a2e"}}>{item.text}</button>
+            <button type="button" onClick={()=>onOpen(entry)} style={{display:"block",width:"100%",padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit",fontSize:15,fontWeight:700,lineHeight:1.5,wordBreak:"break-word",color:done?"#888":"#1a1a2e",textDecoration:done?"line-through":"none"}}>{item.text}</button>
             {followUp&&<div style={{marginTop:4,fontSize:12,color:"#777",overflowWrap:"anywhere"}}>{"↳ "+entry.title}</div>}
           </div>
         </div>;

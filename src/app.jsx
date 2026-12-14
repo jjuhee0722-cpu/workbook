@@ -11,6 +11,7 @@ function App({user}) {
   const [sortBy,     setSortBy]     = useState("date_desc");
   const [actionSort, setActionSort] = useState("priority");
   const [actionPriority,setActionPriority]=useState("all");
+  const [actionView, setActionView] = useState("pending"); // pending|done
   const [modal,      setModal]      = useState(null);
   const [showSidebar,setShowSidebar]= useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -348,14 +349,15 @@ function App({user}) {
   const liveContacts=contacts.filter(isLiveRecord).sort((a,b)=>(a.order??Number.MAX_SAFE_INTEGER)-(b.order??Number.MAX_SAFE_INTEGER));
   const counts={};
   cats.forEach(c=>{counts[c.id]=liveEntries.filter(e=>e.category===c.id).length;});
-  const totalActive=liveEntries.filter(e=>isTask(e)&&!e.done).length;
+  const totalActive=pendingActions(liveEntries).length;
 
-  const statusOptions=[["all","전체"],["memo","메모"],["active","미완료"],["done","완료"]];
-  const statusLabel=statusOptions.find(([value])=>value===statusFilter)[1];
+  // 기록 화면은 유형별로만 나눈다. 미완료/완료 관리는 할 일 탭에서 한다.
+  const statusOptions=[["all","전체"],["memo","메모"],["task","할 일"]];
+  const statusLabel=(statusOptions.find(([value])=>value===statusFilter)||statusOptions[0])[1];
   function matchesStatus(entry, status){
-    if(status==="all") return true;
     if(status==="memo") return !isTask(entry);
-    return isTask(entry) && !!entry.done===(status==="done");
+    if(status==="task") return isTask(entry);
+    return true;
   }
   const statusEntries=liveEntries.filter(e=>matchesStatus(e,statusFilter));
   const filterScope=tab==="list"?liveEntries.filter(e=>catFilter==="all"||e.category===catFilter):liveEntries;
@@ -421,7 +423,7 @@ function App({user}) {
           <span className="app-title" style={{fontSize:17,fontWeight:700}}>📋 업무수첩</span>
         </div>
         <div className="app-header-actions" style={{display:"flex",alignItems:"center",gap:8}}>
-          <span className="header-count" style={{fontSize:11,color:"#aaa"}}>미완료 {totalActive}건</span>
+          <span className="header-count" style={{fontSize:11,color:"#aaa"}}>남은 할 일 {totalActive}건</span>
           <button
             className="header-action"
             onClick={()=>setShowDiag(true)}
@@ -474,7 +476,7 @@ function App({user}) {
               </button>
               <button onClick={()=>{setShowDiag(true);setShowSidebar(false);}} style={{width:"100%",padding:"10px",border:"1px dashed #b8d8ff",borderRadius:8,background:"#f7fbff",fontSize:13,cursor:"pointer",color:"#2980b9",fontWeight:700}}>🩺 동기화 진단</button>
               <button onClick={()=>{setCalendarDate("");setCalendarVisit(v=>v+1);changeStatusFilter("all");setTab("date");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#444",cursor:"pointer"}}>📅 날짜별 기록</button>
-              <button onClick={()=>{setSearch("");changeStatusFilter("done");setTab("list");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>✓ 완료한 업무 보기</button>
+              <button onClick={()=>{setActionView("done");setSelected(new Set());setTab("actions");setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>✓ 완료한 할 일 보기</button>
               <button onClick={()=>{exportXLSX(liveEntries,cats,liveContacts);setShowSidebar(false);}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#16854b",cursor:"pointer"}}>📊 전체 데이터 엑셀 내보내기</button>
               <button onClick={()=>{if(localDirtyRef.current){alert("저장 대기 중인 변경이 있습니다. 동기화를 완료한 뒤 로그아웃해 주세요.");return;}sb.auth.signOut();}} style={{padding:10,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#666",cursor:"pointer"}}>로그아웃</button>
             </div>
@@ -492,7 +494,7 @@ function App({user}) {
           {!query&&catFilter!=="all" && <button onClick={()=>setCatFilter("all")} style={{fontSize:11,color:"#999",background:"none",border:"none",cursor:"pointer",padding:"2px 6px"}}>✕ 전체보기</button>}
         </>}
         {tab==="date"    && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>📅 날짜별</span>}
-        {tab==="actions" && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>☑ 남은 할 일</span>}
+        {tab==="actions" && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>☑ 할 일</span>}
         {tab==="tag"     && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>🏷️ 태그별</span>}
         {tab==="contact" && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>👤 담당자</span>}
       </div>
@@ -530,7 +532,7 @@ function App({user}) {
         })}</div>)}
         {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={statusEntries} statusLabel={statusLabel} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
         {tab==="tag"    &&<TagView  entries={statusEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
-        {tab==="actions"&&<ActionList entries={liveEntries} cats={cats} sortBy={actionSort} onSort={setActionSort} priority={actionPriority} onPriority={setActionPriority} onToggleEntry={toggleDone} onToggleFollow={toggleFollow} onOpen={openEdit}/>}
+        {tab==="actions"&&<ActionList entries={liveEntries} cats={cats} view={actionView} onView={setActionView} sortBy={actionSort} onSort={setActionSort} priority={actionPriority} onPriority={setActionPriority} onToggleEntry={toggleDone} onToggleFollow={toggleFollow} onOpen={openEdit}/>}
         {tab==="contact"&&<ContactTab contacts={liveContacts} onSave={saveContacts} onForceSave={forceSaveContacts}/>}
       </div>
 
@@ -572,7 +574,7 @@ function App({user}) {
               gap:3,transition:"all 0.15s",position:"relative"}}>
             <span style={{fontSize:20,lineHeight:1}}>{t.icon}</span>
             <span style={{fontSize:10,fontWeight:tab===t.id?700:400}}>{t.label}</span>
-            {t.id==="list"&&totalActive>0&&(
+            {t.id==="actions"&&totalActive>0&&(
               <span style={{position:"absolute",top:5,right:"calc(50% - 16px)",background:"#e74c3c",color:"#fff",borderRadius:10,padding:"1px 5px",fontSize:9,fontWeight:700,lineHeight:1.4}}>
                 {totalActive}
               </span>
