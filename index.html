@@ -5463,7 +5463,6 @@ function SideNav({
   todoCount,
   syncLabel,
   onNew,
-  onMeeting,
   onTab,
   onCalendar,
   onCategory,
@@ -5519,21 +5518,10 @@ function SideNav({
       color: "#20241f",
       fontWeight: 700,
       fontSize: 14,
-      cursor: "pointer"
+      cursor: "pointer",
+      marginBottom: 12
     }
   }, "+ \uC0C8 \uAE30\uB85D"), /*#__PURE__*/React.createElement("button", {
-    onClick: onMeeting,
-    style: {
-      minHeight: 42,
-      border: "1px solid #6f9488",
-      borderRadius: 10,
-      background: "transparent",
-      color: "#fff",
-      fontSize: 14,
-      cursor: "pointer",
-      margin: "4px 0 12px"
-    }
-  }, "\uD68C\uC758\uB0B4\uC6A9 \uC62E\uACA8\uC801\uAE30"), /*#__PURE__*/React.createElement("button", {
     "aria-current": tab === "list" && catFilter === "all" ? "page" : undefined,
     onClick: () => onCategory("all"),
     style: item(tab === "list" && catFilter === "all")
@@ -6195,7 +6183,7 @@ function App({
   const drafts = listEntryDrafts(user.id, entries);
   const blankForm = () => ({
     kind: "memo",
-    category: modal?.category || (!query && catFilter !== "all" ? catFilter : cats[0]?.id || "task"),
+    category: !query && catFilter !== "all" ? catFilter : cats[0]?.id || "task",
     title: "",
     body: "",
     priority: "mid",
@@ -6247,13 +6235,6 @@ function App({
     setDetailId(entry.id);
     window.scrollTo?.(0, 0);
   }
-  function openMeeting() {
-    setModal({
-      entry: null,
-      date: todayStr(),
-      category: cats.find(c => c.label?.includes("회의"))?.id
-    });
-  }
   const syncLabel = syncStatus === "syncing" ? "⟳ 동기화중" : syncStatus === "ok" ? "☁ 동기화됨" : syncStatus === "error" ? "⚠ 동기화 오류" : syncStatus === "offline" ? "⚡ 오프라인" : "☁ 동기화";
   const noteRow = (e, extra) => /*#__PURE__*/React.createElement(NoteRow, _extends({
     entry: e,
@@ -6296,7 +6277,6 @@ function App({
     todoCount: totalActive,
     syncLabel: syncLabel,
     onNew: openNew,
-    onMeeting: openMeeting,
     onTab: showTab,
     onCalendar: () => showCalendar(),
     onCategory: showCategory,
@@ -6759,21 +6739,7 @@ function App({
     cats: cats,
     wide: wide,
     onOpen: openDetail
-  }), home && !wide && /*#__PURE__*/React.createElement("button", {
-    onClick: openMeeting,
-    style: {
-      width: "100%",
-      minHeight: 46,
-      marginBottom: 14,
-      border: 0,
-      borderRadius: 10,
-      background: "#173f35",
-      color: "#fff",
-      fontWeight: 700,
-      fontSize: 14,
-      cursor: "pointer"
-    }
-  }, "\uD68C\uC758\uB0B4\uC6A9 \uC62E\uACA8\uC801\uAE30"), tab === "list" && query && /*#__PURE__*/React.createElement("div", {
+  }), tab === "list" && query && /*#__PURE__*/React.createElement("div", {
     role: "group",
     "aria-label": "\uAC80\uC0C9 \uBC94\uC704",
     style: {

@@ -104,12 +104,11 @@ function MiniMonth({entries,cats,selectedDate,onSelectDate,onOpen}) {
   </section>;
 }
 
-function SideNav({tab,cats,catFilter,todoCount,syncLabel,onNew,onMeeting,onTab,onCalendar,onCategory,onSync,onMenu}) {
+function SideNav({tab,cats,catFilter,todoCount,syncLabel,onNew,onTab,onCalendar,onCategory,onSync,onMenu}) {
   const item=active=>({display:"flex",alignItems:"center",gap:8,width:"100%",minHeight:40,padding:"0 12px",border:0,borderRadius:9,textAlign:"left",cursor:"pointer",fontSize:14,fontFamily:"inherit",background:active?"#fff":"transparent",color:active?"#173f35":"#fff",fontWeight:active?700:400});
   return <aside style={{width:220,flexShrink:0,position:"sticky",top:0,height:"100vh",overflowY:"auto",boxSizing:"border-box",background:"#173f35",color:"#fff",padding:"20px 12px",display:"flex",flexDirection:"column",gap:4}}>
     <div style={{fontSize:18,fontWeight:700,padding:"0 12px 14px"}}>업무수첩</div>
-    <button onClick={onNew} style={{minHeight:44,border:0,borderRadius:10,background:"#f2c14e",color:"#20241f",fontWeight:700,fontSize:14,cursor:"pointer"}}>+ 새 기록</button>
-    <button onClick={onMeeting} style={{minHeight:42,border:"1px solid #6f9488",borderRadius:10,background:"transparent",color:"#fff",fontSize:14,cursor:"pointer",margin:"4px 0 12px"}}>회의내용 옮겨적기</button>
+    <button onClick={onNew} style={{minHeight:44,border:0,borderRadius:10,background:"#f2c14e",color:"#20241f",fontWeight:700,fontSize:14,cursor:"pointer",marginBottom:12}}>+ 새 기록</button>
     <button aria-current={tab==="list"&&catFilter==="all"?"page":undefined} onClick={()=>onCategory("all")} style={item(tab==="list"&&catFilter==="all")}>홈 · 전체 기록</button>
     <button aria-current={tab==="actions"?"page":undefined} onClick={()=>onTab("actions")} style={item(tab==="actions")}><span style={{flex:1}}>할 일</span>{todoCount>0&&<span style={{background:"#c0392b",color:"#fff",borderRadius:10,padding:"1px 7px",fontSize:11}}>{todoCount}</span>}</button>
     <button aria-current={tab==="date"?"page":undefined} onClick={onCalendar} style={item(tab==="date")}>달력</button>

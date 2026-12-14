@@ -392,7 +392,7 @@ function App({user}) {
   });
 
   const drafts=listEntryDrafts(user.id,entries);
-  const blankForm=()=>({kind:"memo",category:modal?.category||(!query&&catFilter!=="all"?catFilter:(cats[0]?.id||"task")),title:"",body:"",priority:"mid",date:modal?.date||todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
+  const blankForm=()=>({kind:"memo",category:!query&&catFilter!=="all"?catFilter:(cats[0]?.id||"task"),title:"",body:"",priority:"mid",date:modal?.date||todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
   const selActive = selected.size>0;
   const selecting = selectMode||selActive;
   function toggleSelecting(){if(selecting){setSelectMode(false);setSelected(new Set());}else setSelectMode(true);}
@@ -405,7 +405,6 @@ function App({user}) {
   function showCalendar(){setSelected(new Set());setSelectMode(false);setDetailId(null);setCalendarDate("");setCalendarVisit(v=>v+1);setTab("date");}
   function showCategory(id){setSearch("");setCatFilter(id);setSelected(new Set());setSelectMode(false);setDetailId(null);setTab("list");}
   function openDetail(entry){setSelected(new Set());setSelectMode(false);setDetailId(entry.id);window.scrollTo?.(0,0);}
-  function openMeeting(){setModal({entry:null,date:todayStr(),category:cats.find(c=>c.label?.includes("회의"))?.id});}
   const syncLabel=syncStatus==="syncing"?"⟳ 동기화중":syncStatus==="ok"?"☁ 동기화됨":syncStatus==="error"?"⚠ 동기화 오류":syncStatus==="offline"?"⚡ 오프라인":"☁ 동기화";
   const noteRow=(e,extra)=><NoteRow entry={e} snippet={snippets.get(e.id)} cats={cats} selectMode={selecting} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} {...extra}/>;
   const diagRows = [
@@ -427,7 +426,7 @@ function App({user}) {
 
   return (
     <div style={{fontFamily:"'Noto Sans KR','Apple SD Gothic Neo',sans-serif",minHeight:"100vh",background:"#f7f6f2",WebkitFontSmoothing:"antialiased",display:wide?"flex":"block"}}>
-      {wide&&<SideNav tab={tab} cats={cats} catFilter={catFilter} todoCount={totalActive} syncLabel={syncLabel} onNew={openNew} onMeeting={openMeeting} onTab={showTab} onCalendar={()=>showCalendar()} onCategory={showCategory} onSync={()=>setShowDiag(true)} onMenu={()=>setShowSidebar(true)}/>}
+      {wide&&<SideNav tab={tab} cats={cats} catFilter={catFilter} todoCount={totalActive} syncLabel={syncLabel} onNew={openNew} onTab={showTab} onCalendar={()=>showCalendar()} onCategory={showCategory} onSync={()=>setShowDiag(true)} onMenu={()=>setShowSidebar(true)}/>}
       <div style={{flex:1,minWidth:0}}>
 
       {/* 헤더 + 선택바 + 탭바 — 하나의 sticky 컨테이너로 묶어 높이 자동 계산 */}
@@ -526,7 +525,6 @@ function App({user}) {
         )}
         {tab==="list"&&!detail&&!query&&<DraftShelf drafts={drafts} onOpen={openDraft}/>}
         {home&&<WeekStrip entries={liveEntries} cats={cats} wide={wide} onOpen={openDetail}/>}
-        {home&&!wide&&<button onClick={openMeeting} style={{width:"100%",minHeight:46,marginBottom:14,border:0,borderRadius:10,background:"#173f35",color:"#fff",fontWeight:700,fontSize:14,cursor:"pointer"}}>회의내용 옮겨적기</button>}
         {tab==="list"&&query&&<div role="group" aria-label="검색 범위" style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
           {[["검색 연도",findYear,setFindYear,[["","전체 연도"],...years.map(y=>[y,y+"년"])]],
             ["검색 월",findMonth,setFindMonth,[["","전체 월"],...Array.from({length:12},(_,i)=>[pad(i+1),(i+1)+"월"])]],
