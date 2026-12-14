@@ -402,6 +402,10 @@ const NAV_TABS = [{
   label: "기록",
   icon: "📋"
 }, {
+  id: "actions",
+  label: "할 일",
+  icon: "☑"
+}, {
   id: "tag",
   label: "태그별",
   icon: "🏷️"
@@ -763,6 +767,7 @@ function exportXLSX(entries, cats, contacts) {
     마감기한: isTask(e) ? e.deadline || "" : "",
     제목: e.title,
     내용: e.body || "",
+    후속조치: (e.followUps || []).map(a => (a.done ? "[완료] " : "[ ] ") + a.text + (a.deadline ? " (" + a.deadline + ")" : "")).join("\n"),
     태그: (e.tags || []).join(", "),
     완료: isTask(e) ? e.done ? "완료" : "미완료" : "",
     등록일시: fmtTs(e.createdAt),
@@ -1060,7 +1065,13 @@ function Card({
       wordBreak: "break-word",
       lineHeight: 1.6
     }
-  }, entry.body), /*#__PURE__*/React.createElement("div", {
+  }, entry.body), (entry.followUps || []).map(a => /*#__PURE__*/React.createElement("div", {
+    key: a.id,
+    style: {
+      fontSize: 13,
+      marginTop: 4
+    }
+  }, a.done ? "☑" : "☐", " ", a.text, " ", a.deadline)), /*#__PURE__*/React.createElement("div", {
     style: {
       opacity: entry.done ? 0.5 : 1
     }
@@ -1538,6 +1549,10 @@ function EntryModal({
   }
   async function saveEntry() {
     if (saving || uploading || !latest.current.form.title.trim()) return;
+    if (latest.current.form.followUps?.some(a => !a.text.trim())) {
+      setSaveError("빈 후속 조치에 내용을 입력하거나 해당 줄을 삭제해 주세요.");
+      return;
+    }
     setSaving(true);
     setSaveError("");
     try {
@@ -1686,7 +1701,7 @@ function EntryModal({
   }, PRIS.map(p => /*#__PURE__*/React.createElement("option", {
     key: p.id,
     value: p.id
-  }, p.label)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Lbl, null, "\uC791\uC131 \uB0A0\uC9DC"), /*#__PURE__*/React.createElement("input", {
+  }, p.label)))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(Lbl, null, "\uAE30\uB85D\uC77C"), /*#__PURE__*/React.createElement("input", {
     type: "date",
     value: form.date,
     onChange: e => f("date", e.target.value),
@@ -1728,7 +1743,64 @@ function EntryModal({
     initial: restored?.form ?? initial,
     onChange: updateForm,
     disabled: saving
-  }), /*#__PURE__*/React.createElement(Lbl, null, "\uD83D\uDCF7 \uC0AC\uC9C4 (\uC5EC\uB7EC \uC7A5 \uAC00\uB2A5)"), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement("fieldset", {
+    style: {
+      margin: "12px 0",
+      border: "1px solid #ddd",
+      borderRadius: 6,
+      padding: 10
+    }
+  }, /*#__PURE__*/React.createElement("legend", null, "\uD6C4\uC18D \uC870\uCE58"), (form.followUps || []).map(a => {
+    const change = patch => f("followUps", latest.current.form.followUps.map(x => x.id === a.id ? {
+      ...x,
+      ...patch
+    } : x));
+    return /*#__PURE__*/React.createElement("div", {
+      key: a.id,
+      style: {
+        display: "flex",
+        flexWrap: "wrap",
+        gap: 6,
+        marginBottom: 6
+      }
+    }, /*#__PURE__*/React.createElement("input", {
+      type: "checkbox",
+      "aria-label": "\uD6C4\uC18D \uC870\uCE58 \uC644\uB8CC",
+      checked: !!a.done,
+      onChange: e => change({
+        done: e.target.checked
+      })
+    }), /*#__PURE__*/React.createElement("input", {
+      "aria-label": "\uD6C4\uC18D \uC870\uCE58 \uB0B4\uC6A9",
+      value: a.text,
+      placeholder: "\uD574\uC57C \uD560 \uC77C",
+      style: {
+        flex: "1 1 160px",
+        minWidth: 0
+      },
+      onChange: e => change({
+        text: e.target.value
+      })
+    }), /*#__PURE__*/React.createElement("input", {
+      type: "date",
+      "aria-label": "\uD6C4\uC18D \uC870\uCE58 \uB9C8\uAC10\uC77C",
+      value: a.deadline || "",
+      onChange: e => change({
+        deadline: e.target.value
+      })
+    }), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      "aria-label": "\uD6C4\uC18D \uC870\uCE58 \uC0AD\uC81C",
+      onClick: () => f("followUps", latest.current.form.followUps.filter(x => x.id !== a.id))
+    }, "\xD7"));
+  }), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    onClick: () => f("followUps", [...(latest.current.form.followUps || []), {
+      id: uid(),
+      text: "",
+      done: false
+    }])
+  }, "+ \uD6C4\uC18D \uC870\uCE58")), /*#__PURE__*/React.createElement(Lbl, null, "\uD83D\uDCF7 \uC0AC\uC9C4 (\uC5EC\uB7EC \uC7A5 \uAC00\uB2A5)"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: 6,
@@ -3058,6 +3130,7 @@ function ContactForm({
 // ══════════════════════════════════════════════════════════
 
 function DateView({
+  onDateChange,
   entries,
   cats,
   onEdit,
@@ -3068,7 +3141,11 @@ function DateView({
   statusLabel = "미완료"
 }) {
   const [month, setMonth] = useState(() => todayStr().slice(0, 7));
-  const [selectedDate, setSelectedDate] = useState(todayStr());
+  const [selectedDate, setDay] = useState(todayStr());
+  function setSelectedDate(value) {
+    setDay(value);
+    onDateChange?.(value);
+  }
   const [showDetails, setShowDetails] = useState(true);
   const [year, monthNumber] = month.split("-").map(Number);
   const byDate = {};
@@ -3122,7 +3199,7 @@ function DateView({
       color: "#888",
       marginTop: 3
     }
-  }, "\uC791\uC131 \uB0A0\uC9DC \uAE30\uC900 \xB7 ", statusLabel)), /*#__PURE__*/React.createElement("button", {
+  }, "\uAE30\uB85D\uC77C \uAE30\uC900 \xB7 ", statusLabel)), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
       setMonth(today.slice(0, 7));
       setSelectedDate(today);
@@ -4360,6 +4437,7 @@ function App({
   const [contacts, setContacts] = useState([]);
   const [tab, setTab] = useState("list"); // list|date|tag|contact
   const [calendarVisit, setCalendarVisit] = useState(0);
+  const [calendarDate, setCalendarDate] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -4624,7 +4702,8 @@ function App({
 
   // ── 항목 CRUD ────────────────────────────────────────
   const openNew = () => setModal({
-    entry: null
+    entry: null,
+    date: tab === "date" && calendarDate || todayStr()
   });
   const openEdit = e => setModal({
     entry: e
@@ -4669,6 +4748,17 @@ function App({
       done: !e.done,
       updatedAt: Date.now()
     } : e));
+  }
+  function toggleFollow(entryId, actionId) {
+    markDirty();
+    setEntries(rows => rows.map(e => e.id !== entryId ? e : {
+      ...e,
+      updatedAt: Date.now(),
+      followUps: e.followUps.map(a => a.id === actionId ? {
+        ...a,
+        done: !a.done
+      } : a)
+    }));
   }
 
   // ── 선택 ─────────────────────────────────────────────
@@ -4882,10 +4972,10 @@ function App({
         after: body.slice(index + query.length, end) + (end < body.length ? "…" : "")
       });
     }
-    return index >= 0 || [e.title, ...(e.tags || [])].some(value => (value || "").toLowerCase().includes(query));
+    return index >= 0 || [e.title, ...(e.tags || []), ...(e.followUps || []).map(a => a.text)].some(value => (value || "").toLowerCase().includes(query));
   }).sort((a, b) => {
-    if (sortBy === "date_desc") return b.updatedAt - a.updatedAt;
-    if (sortBy === "date_asc") return a.updatedAt - b.updatedAt;
+    if (sortBy === "date_desc") return (b.date || "").localeCompare(a.date || "") || b.updatedAt - a.updatedAt;
+    if (sortBy === "date_asc") return (a.date || "").localeCompare(b.date || "") || a.updatedAt - b.updatedAt;
     const aActive = isTask(a) && !a.done,
       bActive = isTask(b) && !b.done;
     if (aActive !== bActive) return aActive ? -1 : 1;
@@ -4910,7 +5000,7 @@ function App({
     title: "",
     body: "",
     priority: "mid",
-    date: todayStr(),
+    date: modal?.date || todayStr(),
     deadline: "",
     tags: [],
     photos: [],
@@ -5207,6 +5297,7 @@ function App({
     }
   }, "\uD83E\uDE7A \uB3D9\uAE30\uD654 \uC9C4\uB2E8"), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
+      setCalendarDate("");
       setCalendarVisit(v => v + 1);
       changeStatusFilter("all");
       setTab("date");
@@ -5279,7 +5370,19 @@ function App({
       fontWeight: 700,
       color: "#1a1a2e"
     }
-  }, query ? "전체 기록 검색" : cats.find(c => c.id === catFilter)?.label || "전체 기록"), !query && catFilter !== "all" && /*#__PURE__*/React.createElement("button", {
+  }, query ? "전체 기록 검색" : cats.find(c => c.id === catFilter)?.label || "전체 기록"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      setCalendarDate("");
+      setCalendarVisit(v => v + 1);
+      changeStatusFilter("all");
+      setTab("date");
+    },
+    style: {
+      marginLeft: "auto",
+      padding: 6,
+      cursor: "pointer"
+    }
+  }, "\uB2EC\uB825"), !query && catFilter !== "all" && /*#__PURE__*/React.createElement("button", {
     onClick: () => setCatFilter("all"),
     style: {
       fontSize: 11,
@@ -5436,7 +5539,14 @@ function App({
       flexDirection: "column",
       gap: 8
     }
-  }, filtered.map(e => /*#__PURE__*/React.createElement(Card, {
+  }, filtered.map((e, i) => /*#__PURE__*/React.createElement(React.Fragment, {
+    key: e.id
+  }, sortBy !== "priority" && (!i || filtered[i - 1].date !== e.date) && /*#__PURE__*/React.createElement("h3", {
+    style: {
+      fontSize: 14,
+      margin: "12px 0 2px"
+    }
+  }, e.date || "기록일 없음"), /*#__PURE__*/React.createElement(Card, {
     key: e.id,
     entry: e,
     snippet: snippets.get(e.id),
@@ -5446,7 +5556,8 @@ function App({
     onEdit: openEdit,
     onDelete: deleteEntry,
     onToggle: toggleDone
-  })))), tab === "date" && /*#__PURE__*/React.createElement(DateView, {
+  }))))), tab === "date" && /*#__PURE__*/React.createElement(DateView, {
+    onDateChange: setCalendarDate,
     key: calendarVisit,
     entries: statusEntries,
     statusLabel: statusLabel,
@@ -5464,7 +5575,41 @@ function App({
     onEdit: openEdit,
     onDelete: deleteEntry,
     onToggle: toggleDone
-  }), tab === "contact" && /*#__PURE__*/React.createElement(ContactTab, {
+  }), tab === "actions" && /*#__PURE__*/React.createElement("section", {
+    "aria-label": "\uB0A8\uC740 \uD560 \uC77C"
+  }, /*#__PURE__*/React.createElement("h3", null, "\uB0A8\uC740 \uD560 \uC77C"), liveEntries.every(e => (!isTask(e) || e.done) && !(e.followUps || []).some(a => !a.done && a.text.trim())) && /*#__PURE__*/React.createElement(Empty, {
+    text: "\uB0A8\uC740 \uD560 \uC77C\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."
+  }), liveEntries.flatMap(e => [...(isTask(e) && !e.done ? [{
+    id: null,
+    text: e.title
+  }] : []), ...(e.followUps || []).filter(a => !a.done && a.text.trim())].map(a => /*#__PURE__*/React.createElement("div", {
+    key: JSON.stringify([e.id, a.id]),
+    style: {
+      display: "flex",
+      gap: 10,
+      padding: 12,
+      background: "#fff",
+      borderBottom: "1px solid #ddd"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    "aria-label": a.text + " 완료",
+    onChange: () => a.id ? toggleFollow(e.id, a.id) : toggleDone(e.id)
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => openEdit(e),
+    style: {
+      background: "none",
+      border: 0,
+      textAlign: "left",
+      cursor: "pointer",
+      overflowWrap: "anywhere"
+    }
+  }, a.text, /*#__PURE__*/React.createElement("small", {
+    style: {
+      display: "block",
+      color: "#666"
+    }
+  }, e.date, " ", a.id && e.title, " ", (a.id ? a.deadline : e.deadline) && " · 마감 " + (a.id ? a.deadline : e.deadline))))))), tab === "contact" && /*#__PURE__*/React.createElement(ContactTab, {
     contacts: liveContacts,
     onSave: saveContacts,
     onForceSave: forceSaveContacts

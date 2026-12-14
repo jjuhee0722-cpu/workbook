@@ -17,6 +17,7 @@ const context={seedEntries:[
 useState(initial){const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return [state[i],value=>state[i]=typeof value==='function'?value(state[i]):value];},
 useEffect(){},useCallback:fn=>fn,useRef:current=>({current}),
 DEFAULT_CATS:[{id:'task',label:'할 일',color:'#123456'},{id:'meeting',label:'회의',color:'#123456'}],SS:null,LS:null,PW_SESSION:'session',PW_KEY:'pw',storageGet:()=>null,
+todayStr:()=> "2026-12-14",
 isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},NAV_TABS:[],colorToBg:c=>c+'18',fmtTs:String,
 };
 for(const name of ['Card','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
@@ -57,4 +58,17 @@ assert.ok(!nodes(tree).some(n=>n.props['aria-label']==='기록 필터'));
 setQuery('회의');assert.equal(cards(render()).length,2);
 setQuery('삭제');assert.equal(cards(render()).length,0);
 setQuery('');assert.equal(cards(render())[0].props.entry.category,'task');
+setQuery("");
+nodes(render()).find(n=>n.children.includes("달력")).props.onClick();
+nodes(render()).find(n=>n.type===context.DateView).props.onDateChange("2026-12-11");
+nodes(render()).find(n=>n.children.includes("+ 추가")).props.onClick();
+assert.equal(nodes(render()).find(n=>n.type===context.EntryModal).props.initial.date,"2026-12-11");
+context.NAV_TABS=[{id:"actions",label:"할 일"}];
+context.seedEntries[3].followUps=[{id:"f",text:"견적 요청",done:false}];
+state=[];tree=render();
+nodes(tree).find(n=>n.type==="button"&&nodes(n).some(x=>x.children.includes("할 일"))).props.onClick();
+nodes(render()).find(n=>n.props["aria-label"]==="견적 요청 완료").props.onChange();
+assert.ok(!nodes(render()).some(n=>n.props["aria-label"]==="견적 요청 완료"));
+assert.equal(state[0].find(e=>e.id==="m").title,"수첩 기록");
+assert.equal(state[0].find(e=>e.id==="m").followUps[0].done,true);
 console.log('OK: record filters, bulk completion, global search, excerpts and filter restoration passed.');

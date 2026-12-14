@@ -26,6 +26,7 @@ const context={
   isTask:entry=>entry.kind!=="memo",
   MobSelect(){}, Lbl(){}, MemoEditor(){}, TagChip(){},
   PRIS:[],
+  uid:()=>"f",
 };
 runInNewContext(transform(editor,{presets:[["react",{runtime:"classic"}]]}).code+"\nthis.EntryModal=EntryModal",context);
 const blank={kind:"memo",title:"",body:"",tags:[],photos:[],attachments:[]};
@@ -42,13 +43,15 @@ function nodes(tree){
 const title=tree=>nodes(tree).find(n=>n.props.placeholder==="제목을 입력하세요");
 const memo=tree=>nodes(tree).find(n=>n.type===context.MemoEditor);
 const button=(tree,label)=>nodes(tree).find(n=>n.type==="button"&&n.children.includes(label));
-let tree=render();
+let tree=render("first",{...blank,date:"2026-12-11"});
 assert.equal(button(tree,"메모").props["aria-pressed"],true);
 button(tree,"할 일").props.onClick();
 assert.equal(tree.props.onClick,undefined);
 title(tree).props.onChange({target:{value:"작성 중"}});
 memo(tree).props.onChange({body:"본문",bodyHtml:"<b>본문</b>"});
 nodes(render()).find(n=>n.props.placeholder==="#태그 입력 후 Enter").props.onChange({target:{value:"#초안"}});
+button(render(),"+ 후속 조치").props.onClick();
+nodes(render()).find(n=>n.props["aria-label"]==="후속 조치 내용").props.onChange({target:{value:"견적 요청"}});
 button(render(),"닫기").props.onClick();
 assert.equal(closed,1);
 state=[];
@@ -66,6 +69,8 @@ assert.equal(storage.size,1);
 assert.ok(nodes(render()).some(n=>n.props.role==="alert"&&n.children.includes("Local write failed")));
 failSave=false;
 await button(render(),"저장").props.onClick();
+assert.equal(submitted.date,"2026-12-11");
+assert.equal(submitted.followUps[0].text,"견적 요청");
 assert.equal(submitted.title,"작성 중");
 assert.equal(submitted.tags[0],"초안");
 assert.equal(storage.size,0);

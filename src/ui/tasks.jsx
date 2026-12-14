@@ -59,6 +59,7 @@ function Card({entry:record,snippet,cats,selected,onSelect,onEdit,onDelete,onTog
         {!expanded&&!snippet&&<div style={{marginTop:6,fontSize:11,color:"#777"}}>{[entry.body||entry.bodyHtml?"내용 있음":"",(entry.photos?.length||entry.photo)?`사진 ${entry.photos?.length||1}장`:"",entry.attachments?.length?`첨부 ${entry.attachments.length}개`:""].filter(Boolean).join(" · ")}</div>}
         {expanded&&<div id={`task-details-${entry.id}`} style={{borderTop:"1px solid #eee",paddingTop:10,marginTop:10}}>
         {entry.bodyHtml?<div style={{fontSize:14,color:entry.done?"#bbb":"#666",marginTop:5,whiteSpace:"pre-wrap",wordBreak:"break-word",lineHeight:1.6}} dangerouslySetInnerHTML={{__html:sanitizeMemoHtml(entry.bodyHtml)}}/>:entry.body&&<div style={{fontSize:13,color:entry.done?"#bbb":"#666",marginTop:5,whiteSpace:"pre-wrap",wordBreak:"break-word",lineHeight:1.6}}>{entry.body}</div>}
+        {(entry.followUps||[]).map(a=><div key={a.id} style={{fontSize:13,marginTop:4}}>{a.done?"☑":"☐"} {a.text} {a.deadline}</div>)}
         <div style={{opacity:entry.done?0.5:1}}>
           <PhotoGallery photos={entry.photos||(entry.photo?[entry.photo]:[])} />
           <AttachList attachments={entry.attachments||[]}/>
@@ -247,6 +248,7 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
   }
   async function saveEntry() {
     if(saving||uploading||!latest.current.form.title.trim()) return;
+    if(latest.current.form.followUps?.some(a=>!a.text.trim())){setSaveError("빈 후속 조치에 내용을 입력하거나 해당 줄을 삭제해 주세요.");return;}
     setSaving(true);
     setSaveError("");
     try {
@@ -290,7 +292,7 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
 
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:12}}>
           {isTask(form)&&<div><Lbl>우선순위</Lbl><MobSelect value={form.priority} onChange={v=>f("priority",v)}>{PRIS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</MobSelect></div>}
-          <div><Lbl>작성 날짜</Lbl><input type="date" value={form.date} onChange={e=>f("date",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/></div>
+          <div><Lbl>기록일</Lbl><input type="date" value={form.date} onChange={e=>f("date",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/></div>
         </div>
 
         {isTask(form)&&<><Lbl>🗓 마감기한 (선택)</Lbl>
@@ -302,6 +304,18 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
 
         <Lbl>내용</Lbl>
         <MemoEditor initial={restored?.form ?? initial} onChange={updateForm} disabled={saving}/>
+        <fieldset style={{margin:"12px 0",border:"1px solid #ddd",borderRadius:6,padding:10}}><legend>후속 조치</legend>
+          {(form.followUps||[]).map(a=>{
+            const change=patch=>f("followUps",latest.current.form.followUps.map(x=>x.id===a.id?{...x,...patch}:x));
+            return <div key={a.id} style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:6}}>
+              <input type="checkbox" aria-label="후속 조치 완료" checked={!!a.done} onChange={e=>change({done:e.target.checked})}/>
+              <input aria-label="후속 조치 내용" value={a.text} placeholder="해야 할 일" style={{flex:"1 1 160px",minWidth:0}} onChange={e=>change({text:e.target.value})}/>
+              <input type="date" aria-label="후속 조치 마감일" value={a.deadline||""} onChange={e=>change({deadline:e.target.value})}/>
+              <button type="button" aria-label="후속 조치 삭제" onClick={()=>f("followUps",latest.current.form.followUps.filter(x=>x.id!==a.id))}>×</button>
+            </div>;
+          })}
+          <button type="button" onClick={()=>f("followUps",[...(latest.current.form.followUps||[]),{id:uid(),text:"",done:false}])}>+ 후속 조치</button>
+        </fieldset>
 
         <Lbl>📷 사진 (여러 장 가능)</Lbl>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10,alignItems:"flex-start"}}>

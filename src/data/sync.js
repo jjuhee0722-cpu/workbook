@@ -155,6 +155,7 @@ const PRIS      = [{ id:"high",label:"긴급",color:"#c0392b"},{id:"mid",label:"
 // 하단 네비 탭
 const NAV_TABS = [
   {id:"list",    label:"기록",    icon:"📋"},
+  {id:"actions", label:"할 일", icon:"☑"},
   {id:"tag",     label:"태그별",  icon:"🏷️"},
   {id:"contact", label:"담당자",  icon:"👤"},
 ];
@@ -423,6 +424,7 @@ function exportXLSX(entries, cats, contacts) {
   const eRows = entries.map(e=>({
     유형:isTask(e)?"할 일":"메모", 분류:getCat(e.category).label, 우선순위:isTask(e)?getPri(e.priority).label:"",
     날짜:e.date, 마감기한:isTask(e)?e.deadline||"":"", 제목:e.title, 내용:e.body||"",
+    후속조치:(e.followUps||[]).map(a=>(a.done?"[완료] ":"[ ] ")+a.text+(a.deadline?" ("+a.deadline+")":"")).join("\n"),
     태그:(e.tags||[]).join(", "), 완료:isTask(e)?(e.done?"완료":"미완료"):"",
     등록일시:fmtTs(e.createdAt), 수정일시:fmtTs(e.updatedAt),
   }));

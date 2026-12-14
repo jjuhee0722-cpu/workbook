@@ -1,6 +1,7 @@
-function DateView({entries,cats,onEdit,selected,onSelect,onDelete,onToggle,statusLabel="미완료"}) {
+function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle,statusLabel="미완료"}) {
   const [month,setMonth]=useState(()=>todayStr().slice(0,7));
-  const [selectedDate,setSelectedDate]=useState(todayStr());
+  const [selectedDate,setDay]=useState(todayStr());
+  function setSelectedDate(value){setDay(value);onDateChange?.(value);}
   const [showDetails,setShowDetails]=useState(true);
   const [year,monthNumber]=month.split("-").map(Number);
   const byDate={};
@@ -23,7 +24,7 @@ function DateView({entries,cats,onEdit,selected,onSelect,onDelete,onToggle,statu
   return <section aria-label="월별 업무 달력">
     <div style={{background:"#fff",border:"1px solid #e5e5df",borderRadius:16,padding:16}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
-        <div><div style={{fontSize:24,fontWeight:800,color:"#1a1a2e"}}>{year}년</div><div style={{fontSize:11,color:"#888",marginTop:3}}>작성 날짜 기준 · {statusLabel}</div></div>
+        <div><div style={{fontSize:24,fontWeight:800,color:"#1a1a2e"}}>{year}년</div><div style={{fontSize:11,color:"#888",marginTop:3}}>기록일 기준 · {statusLabel}</div></div>
         <button onClick={()=>{setMonth(today.slice(0,7));setSelectedDate(today);setShowDetails(true);}} style={{padding:"8px 13px",border:"1px solid #ddd",borderRadius:8,background:"#fff",cursor:"pointer"}}>오늘</button>
       </div>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:14}}>
