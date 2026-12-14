@@ -18,6 +18,12 @@
     ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .app-title, .header-action, .sync-label { white-space: nowrap; }
+    .note-sub { padding: 0 12px 10px 124px; }
+    @media (max-width: 600px) {
+      .note-cat { width: auto !important; }
+      .note-cat-label { display: none; }
+      .note-sub { padding-left: 28px; }
+    }
     @media (max-width: 480px) {
       .app-header { padding: 0 8px !important; }
       .app-header-left, .app-header-actions { gap: 5px !important; }

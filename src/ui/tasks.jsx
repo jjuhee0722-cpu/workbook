@@ -85,6 +85,67 @@ function Card({entry:record,snippet,cats,selected,onSelect,onEdit,onDelete,onTog
 }
 
 // ══════════════════════════════════════════════════════════
+//  노트형 한 줄 기록 (기록 탭)
+// ══════════════════════════════════════════════════════════
+function notePreview(entry) {
+  return String(entry.body||"").replace(/\s+/g," ").trim();
+}
+function NoteRow({entry:record,snippet,cats,selectMode,selected,onSelect,onEdit,onDelete,onToggle,onToggleFollow}) {
+  const [expanded,setExpanded]=useState(false);
+  const task=isTask(record);
+  const entry=task?record:{...record,done:false};
+  const cat=cats.find(c=>c.id===entry.category)||cats[0]||{color:"#888",label:""};
+  const dday=task&&!entry.done&&entry.deadline?getDday(entry.deadline):null;
+  const photoCount=entry.photos?.length||(entry.photo?1:0);
+  const attachCount=entry.attachments?.length||0;
+  const follows=(entry.followUps||[]).filter(a=>(a.text||"").trim());
+  const openFollows=follows.filter(a=>!a.done);
+  const preview=notePreview(entry);
+  const followLine=a=>(
+    <label key={a.id} style={{display:"flex",alignItems:"center",gap:7,fontSize:13,color:a.done?"#999":"#444",padding:"3px 0",cursor:"pointer"}}>
+      <input type="checkbox" aria-label={a.text+(a.done?" 미완료로 되돌리기":" 완료")} checked={!!a.done} onChange={()=>onToggleFollow&&onToggleFollow(entry.id,a.id)} style={{width:16,height:16,margin:0,accentColor:"#16854b",cursor:"pointer",flexShrink:0}}/>
+      <span style={{textDecoration:a.done?"line-through":"none",overflowWrap:"anywhere"}}>{a.text}</span>
+      {a.deadline&&!a.done&&<span style={{fontSize:11,color:"#c0392b",whiteSpace:"nowrap"}}>~{a.deadline.slice(5).replace("-","/")}</span>}
+    </label>
+  );
+  return (
+    <div style={{borderBottom:"1px solid #ecece8",background:selected?"#eef4ff":expanded?"#fbfbf8":"#fff"}}>
+      <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px",minHeight:24}}>
+        {selectMode&&<input type="checkbox" aria-label={`${entry.title} 선택`} checked={selected} onChange={()=>onSelect(entry.id)} style={{width:18,height:18,margin:0,flexShrink:0,accentColor:"#2980b9",cursor:"pointer"}}/>}
+        <span className="note-cat" title={cat.label} style={{display:"flex",alignItems:"center",gap:6,width:96,flexShrink:0,fontSize:11,color:"#666",overflow:"hidden"}}>
+          <span aria-hidden="true" style={{width:8,height:8,borderRadius:2,background:cat.color,flexShrink:0}}/>
+          <span className="note-cat-label" style={{whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{cat.label}</span>
+        </span>
+        <button type="button" aria-expanded={expanded} aria-controls={`note-details-${entry.id}`} onClick={()=>setExpanded(v=>!v)} style={{flex:1,minWidth:0,display:"flex",alignItems:"baseline",gap:10,padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit"}}>
+          <span style={{flex:"0 1 auto",minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontSize:14,fontWeight:700,color:entry.done?"#999":"#1a1a2e",textDecoration:entry.done?"line-through":"none"}}>{entry.title}</span>
+          {!expanded&&<span style={{flex:"1 1 0",minWidth:0,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontSize:13,color:"#888"}}>{snippet?<>{snippet.before}<mark>{snippet.match}</mark>{snippet.after}</>:preview}</span>}
+        </button>
+        <span style={{display:"flex",alignItems:"center",gap:6,flexShrink:0,fontSize:11,color:"#999"}}>
+          {task&&<span style={{fontWeight:700,color:entry.done?"#27ae60":"#555"}}>{entry.done?"✓ 완료":"할 일"}</span>}
+          {dday&&<span style={{fontWeight:700,color:dday.color,background:dday.color+"22",padding:"1px 6px",borderRadius:6}}>{dday.label}</span>}
+          {photoCount>0&&<span title={`사진 ${photoCount}장`} aria-label={`사진 ${photoCount}장`}>🖼</span>}
+          {attachCount>0&&<span title={`첨부 ${attachCount}개`} aria-label={`첨부 ${attachCount}개`}>📎</span>}
+        </span>
+      </div>
+      {!expanded&&openFollows.length>0&&<div className="note-sub" style={{marginTop:-4}}>{openFollows.map(followLine)}</div>}
+      {expanded&&<div id={`note-details-${entry.id}`} className="note-sub">
+        {entry.bodyHtml?<div style={{fontSize:14,color:"#444",whiteSpace:"pre-wrap",wordBreak:"break-word",lineHeight:1.7}} dangerouslySetInnerHTML={{__html:sanitizeMemoHtml(entry.bodyHtml)}}/>:entry.body&&<div style={{fontSize:14,color:"#444",whiteSpace:"pre-wrap",wordBreak:"break-word",lineHeight:1.7}}>{entry.body}</div>}
+        {follows.length>0&&<div style={{marginTop:8}}><div style={{fontSize:11,color:"#888",marginBottom:2}}>후속 조치</div>{follows.map(followLine)}</div>}
+        <PhotoGallery photos={entry.photos||(entry.photo?[entry.photo]:[])} />
+        <AttachList attachments={entry.attachments||[]}/>
+        {entry.tags&&entry.tags.length>0&&<div style={{display:"flex",gap:4,flexWrap:"wrap",marginTop:8}}>{entry.tags.map(t=><TagChip key={t} tag={t}/>)}</div>}
+        <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10,flexWrap:"wrap"}}>
+          <button onClick={()=>onEdit(record)} style={{padding:"6px 12px",border:"1px solid #ddd",borderRadius:7,background:"#fff",color:"#444",cursor:"pointer"}}>수정</button>
+          {task&&<button onClick={()=>onToggle(entry.id)} aria-label={entry.done?"미완료로 되돌리기":"업무 완료 처리"} style={{padding:"6px 12px",border:"1px solid #ddd",borderRadius:7,background:"#fff",color:entry.done?"#888":"#16854b",cursor:"pointer"}}>{entry.done?"↩ 미완료로":"✓ 완료"}</button>}
+          <button onClick={()=>onDelete(entry.id)} style={{padding:"6px 12px",border:"1px solid #fcc",borderRadius:7,background:"#fff",color:"#c0392b",cursor:"pointer"}}>삭제</button>
+          <span style={{fontSize:10,color:"#bbb",marginLeft:"auto"}}>{fmtTs(entry.updatedAt)}</span>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════
 //  할 일 탭 (할 일 기록 + 기록에 딸린 후속 조치, 남은 것/완료한 것)
 // ══════════════════════════════════════════════════════════
 function pendingActions(entries, done=false) {

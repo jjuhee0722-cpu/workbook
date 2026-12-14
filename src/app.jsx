@@ -12,6 +12,7 @@ function App({user}) {
   const [actionSort, setActionSort] = useState("priority");
   const [actionPriority,setActionPriority]=useState("all");
   const [actionView, setActionView] = useState("pending"); // pending|done
+  const [selectMode, setSelectMode] = useState(false);
   const [modal,      setModal]      = useState(null);
   const [showSidebar,setShowSidebar]= useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -245,9 +246,9 @@ function App({user}) {
 
   // ── 선택 ─────────────────────────────────────────────
   function toggleSelect(id){setSelected(s=>{const n=new Set(s);n.has(id)?n.delete(id):n.add(id);return n;});}
-  function markDone(val){markDirty();setEntries(p=>p.map(e=>selected.has(e.id)&&isTask(e)?{...e,done:val,updatedAt:Date.now()}:e));setSelected(new Set());}
-  function setSelectedKind(kind){markDirty();const now=Date.now();setEntries(p=>p.map(e=>selected.has(e.id)&&isTask(e)!==(kind==="task")?{...e,kind,updatedAt:now}:e));setSelected(new Set());}
-  function deleteSelected(){markDirty();const now=Date.now();setEntries(p=>p.map(e=>selected.has(e.id)?{...e,deletedAt:now,updatedAt:now}:e));setSelected(new Set());}
+  function markDone(val){markDirty();setEntries(p=>p.map(e=>selected.has(e.id)&&isTask(e)?{...e,done:val,updatedAt:Date.now()}:e));setSelected(new Set());setSelectMode(false);}
+  function setSelectedKind(kind){markDirty();const now=Date.now();setEntries(p=>p.map(e=>selected.has(e.id)&&isTask(e)!==(kind==="task")?{...e,kind,updatedAt:now}:e));setSelected(new Set());setSelectMode(false);}
+  function deleteSelected(){markDirty();const now=Date.now();setEntries(p=>p.map(e=>selected.has(e.id)?{...e,deletedAt:now,updatedAt:now}:e));setSelected(new Set());setSelectMode(false);}
 
   // ── Supabase 수동 동기화 ─────────────────────────────
   async function manualSync(){
@@ -395,6 +396,7 @@ function App({user}) {
   const drafts=listEntryDrafts(user.id,entries);
   const blankForm=()=>({kind:"memo",category:!query&&catFilter!=="all"?catFilter:(cats[0]?.id||"task"),title:"",body:"",priority:"mid",date:modal?.date||todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
   const selActive = selected.size>0;
+  const selecting = selectMode||selActive;
   const selBarRef  = useRef(null);
   const diagRows = [
     ["계정", user.email || user.id],
@@ -449,7 +451,7 @@ function App({user}) {
         <SelectionBar
           selected={selected} entries={liveEntries} cats={cats}
           barRef={selBarRef}
-          onClear={()=>setSelected(new Set())}
+          onClear={()=>{setSelected(new Set());setSelectMode(false);}}
           onMarkDone={()=>markDone(true)}
           onMarkUndone={()=>markDone(false)}
           onDelete={deleteSelected}
@@ -518,7 +520,8 @@ function App({user}) {
         {tab==="list"&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
           <span style={{display:"flex",alignItems:"center",gap:8}}>
             <span role="status" style={{fontSize:12,color:"#555"}}>{query?`검색 결과 ${filtered.length}건`:`기록 ${filtered.length}건`}</span>
-            {filtered.length>0&&(()=>{const all=filtered.every(e=>selected.has(e.id));return <button onClick={()=>setSelected(all?new Set():new Set(filtered.map(e=>e.id)))} style={{padding:"5px 9px",border:"1px solid #ccc",borderRadius:7,background:"#fff",color:"#555",fontSize:11,fontWeight:700,cursor:"pointer"}}>{all?"선택 해제":"보이는 기록 모두 선택"}</button>;})()}
+            {filtered.length>0&&<button aria-pressed={selecting} onClick={()=>{if(selecting){setSelectMode(false);setSelected(new Set());}else setSelectMode(true);}} style={{padding:"5px 9px",border:"1px solid "+(selecting?"#2980b9":"#ccc"),borderRadius:7,background:selecting?"#eef4ff":"#fff",color:selecting?"#2980b9":"#555",fontSize:11,fontWeight:700,cursor:"pointer"}}>{selecting?"선택 끝":"선택"}</button>}
+            {selecting&&filtered.length>0&&(()=>{const all=filtered.every(e=>selected.has(e.id));return <button onClick={()=>setSelected(all?new Set():new Set(filtered.map(e=>e.id)))} style={{padding:"5px 9px",border:"1px solid #ccc",borderRadius:7,background:"#fff",color:"#555",fontSize:11,fontWeight:700,cursor:"pointer"}}>{all?"모두 해제":"보이는 기록 모두 선택"}</button>;})()}
           </span>
           <select aria-label="기록 정렬" value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{padding:"6px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:12,background:"#fff",color:"#555"}}>
             <option value="date_desc">최신순</option>
@@ -527,12 +530,12 @@ function App({user}) {
           </select>
         </div>}
 
-        {tab==="list"&&(filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":`${statusLabel} 기록이 없습니다.`}/>:<div style={{display:"flex",flexDirection:"column",gap:8}}>{filtered.map((e,i)=>{
+        {tab==="list"&&(filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":`${statusLabel} 기록이 없습니다.`}/>:<div style={{background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden"}}>{filtered.map((e,i)=>{
           const day=recordDay(e);
           const showDay=sortBy!=="priority"&&(i===0||recordDay(filtered[i-1])!==day);
           return <React.Fragment key={e.id}>
-            {showDay&&<h3 style={{margin:i?"10px 2px 0":"0 2px",fontSize:12,fontWeight:700,color:"#555"}}>{fmtRecordDay(day)}</h3>}
-            <Card entry={e} snippet={snippets.get(e.id)} cats={cats} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>
+            {showDay&&<h3 style={{margin:0,padding:"10px 12px 6px",fontSize:12,fontWeight:700,color:"#555",background:"#f6f6f2",borderBottom:"1px solid #e2e2dc",borderTop:i?"1px solid #e2e2dc":"none"}}>{fmtRecordDay(day)}</h3>}
+            <NoteRow entry={e} snippet={snippets.get(e.id)} cats={cats} selectMode={selecting} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow}/>
           </React.Fragment>;
         })}</div>)}
         {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={statusEntries} statusLabel={statusLabel} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
@@ -572,7 +575,7 @@ function App({user}) {
       {/* ── 하단 네비게이션 바 ── */}
       <nav aria-label="주요 화면" style={{position:"fixed",bottom:0,left:0,right:0,zIndex:190,background:"#fff",borderTop:"1px solid #e0e0da",display:"flex",alignItems:"stretch",paddingBottom:"env(safe-area-inset-bottom)",boxShadow:"0 -2px 12px rgba(0,0,0,0.08)"}}>
         {NAV_TABS.map(t=>(
-          <button key={t.id} aria-current={tab===t.id?"page":undefined} onClick={()=>{setSelected(new Set());setTab(t.id);}}
+          <button key={t.id} aria-current={tab===t.id?"page":undefined} onClick={()=>{setSelected(new Set());setSelectMode(false);setTab(t.id);}}
             style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"8px 2px 10px",border:"none",background:"none",cursor:"pointer",
               color:tab===t.id?"#1a1a2e":"#aaa",
               borderTop:tab===t.id?"2.5px solid #1a1a2e":"2.5px solid transparent",

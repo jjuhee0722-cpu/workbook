@@ -21,11 +21,11 @@ mergeRecords:local=>local,sameRecords:()=>true,
 async sbPullRows(){return {entries:[],contacts:[],cats:context.DEFAULT_CATS};},
 sbPushRows(_id,entries){pushed=entries;return new Promise(resolve=>pushResolve=resolve);},
 };
-for(const name of ['Card','Empty','DateView','TagView','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen','SelectionBar','DraftShelf'])context[name]=function(){};
+for(const name of ['Card','NoteRow','Empty','DateView','TagView','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen','SelectionBar','DraftShelf'])context[name]=function(){};
 runInNewContext(transform(extractFunctions(source,['recordDay','fmtRecordDay','normalizeSearchText','searchTerms','findSpaced','matchRecord','pendingActions'])+'\n'+app,{presets:['react']}).code+'\nthis.App=App;',context);
 function render(){cursor=0;refCursor=0;const tree=context.App({user:{id:'test',email:'test@example.com'}});dataEffect?.();return tree;}
 function nodes(t){return t&&typeof t==='object'?[t,...(t.children||[]).flat(Infinity).flatMap(nodes)]:[];}
-let tree=render();const toggle=nodes(tree).find(n=>n.type===context.Card).props.onToggle;toggle('a');render();
+let tree=render();const toggle=nodes(tree).find(n=>n.type===context.NoteRow).props.onToggle;toggle('a');render();
 const first=context.testApi.current.flushPush();
 for(let i=0;i<8&&!pushResolve;i++)await Promise.resolve();
 assert.ok(pushResolve);assert.equal(pushed.find(e=>e.id==='a').done,true);

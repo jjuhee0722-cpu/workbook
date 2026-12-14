@@ -18,6 +18,12 @@
     ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
     @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .app-title, .header-action, .sync-label { white-space: nowrap; }
+    .note-sub { padding: 0 12px 10px 124px; }
+    @media (max-width: 600px) {
+      .note-cat { width: auto !important; }
+      .note-cat-label { display: none; }
+      .note-sub { padding-left: 28px; }
+    }
     @media (max-width: 480px) {
       .app-header { padding: 0 8px !important; }
       .app-header-left, .app-header-actions { gap: 5px !important; }
@@ -1211,6 +1217,298 @@ function Card({
       minWidth: 44
     }
   }, entry.done ? "↩ 미완료로" : "✓ 완료")));
+}
+
+// ══════════════════════════════════════════════════════════
+//  노트형 한 줄 기록 (기록 탭)
+// ══════════════════════════════════════════════════════════
+function notePreview(entry) {
+  return String(entry.body || "").replace(/\s+/g, " ").trim();
+}
+function NoteRow({
+  entry: record,
+  snippet,
+  cats,
+  selectMode,
+  selected,
+  onSelect,
+  onEdit,
+  onDelete,
+  onToggle,
+  onToggleFollow
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const task = isTask(record);
+  const entry = task ? record : {
+    ...record,
+    done: false
+  };
+  const cat = cats.find(c => c.id === entry.category) || cats[0] || {
+    color: "#888",
+    label: ""
+  };
+  const dday = task && !entry.done && entry.deadline ? getDday(entry.deadline) : null;
+  const photoCount = entry.photos?.length || (entry.photo ? 1 : 0);
+  const attachCount = entry.attachments?.length || 0;
+  const follows = (entry.followUps || []).filter(a => (a.text || "").trim());
+  const openFollows = follows.filter(a => !a.done);
+  const preview = notePreview(entry);
+  const followLine = a => /*#__PURE__*/React.createElement("label", {
+    key: a.id,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 7,
+      fontSize: 13,
+      color: a.done ? "#999" : "#444",
+      padding: "3px 0",
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    "aria-label": a.text + (a.done ? " 미완료로 되돌리기" : " 완료"),
+    checked: !!a.done,
+    onChange: () => onToggleFollow && onToggleFollow(entry.id, a.id),
+    style: {
+      width: 16,
+      height: 16,
+      margin: 0,
+      accentColor: "#16854b",
+      cursor: "pointer",
+      flexShrink: 0
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      textDecoration: a.done ? "line-through" : "none",
+      overflowWrap: "anywhere"
+    }
+  }, a.text), a.deadline && !a.done && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: "#c0392b",
+      whiteSpace: "nowrap"
+    }
+  }, "~", a.deadline.slice(5).replace("-", "/")));
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      borderBottom: "1px solid #ecece8",
+      background: selected ? "#eef4ff" : expanded ? "#fbfbf8" : "#fff"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      padding: "8px 12px",
+      minHeight: 24
+    }
+  }, selectMode && /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    "aria-label": `${entry.title} 선택`,
+    checked: selected,
+    onChange: () => onSelect(entry.id),
+    style: {
+      width: 18,
+      height: 18,
+      margin: 0,
+      flexShrink: 0,
+      accentColor: "#2980b9",
+      cursor: "pointer"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "note-cat",
+    title: cat.label,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      width: 96,
+      flexShrink: 0,
+      fontSize: 11,
+      color: "#666",
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    "aria-hidden": "true",
+    style: {
+      width: 8,
+      height: 8,
+      borderRadius: 2,
+      background: cat.color,
+      flexShrink: 0
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    className: "note-cat-label",
+    style: {
+      whiteSpace: "nowrap",
+      overflow: "hidden",
+      textOverflow: "ellipsis"
+    }
+  }, cat.label)), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    "aria-expanded": expanded,
+    "aria-controls": `note-details-${entry.id}`,
+    onClick: () => setExpanded(v => !v),
+    style: {
+      flex: 1,
+      minWidth: 0,
+      display: "flex",
+      alignItems: "baseline",
+      gap: 10,
+      padding: 0,
+      border: 0,
+      background: "transparent",
+      textAlign: "left",
+      cursor: "pointer",
+      fontFamily: "inherit"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      flex: "0 1 auto",
+      minWidth: 0,
+      whiteSpace: "nowrap",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      fontSize: 14,
+      fontWeight: 700,
+      color: entry.done ? "#999" : "#1a1a2e",
+      textDecoration: entry.done ? "line-through" : "none"
+    }
+  }, entry.title), !expanded && /*#__PURE__*/React.createElement("span", {
+    style: {
+      flex: "1 1 0",
+      minWidth: 0,
+      whiteSpace: "nowrap",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      fontSize: 13,
+      color: "#888"
+    }
+  }, snippet ? /*#__PURE__*/React.createElement(React.Fragment, null, snippet.before, /*#__PURE__*/React.createElement("mark", null, snippet.match), snippet.after) : preview)), /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 6,
+      flexShrink: 0,
+      fontSize: 11,
+      color: "#999"
+    }
+  }, task && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 700,
+      color: entry.done ? "#27ae60" : "#555"
+    }
+  }, entry.done ? "✓ 완료" : "할 일"), dday && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 700,
+      color: dday.color,
+      background: dday.color + "22",
+      padding: "1px 6px",
+      borderRadius: 6
+    }
+  }, dday.label), photoCount > 0 && /*#__PURE__*/React.createElement("span", {
+    title: `사진 ${photoCount}장`,
+    "aria-label": `사진 ${photoCount}장`
+  }, "\uD83D\uDDBC"), attachCount > 0 && /*#__PURE__*/React.createElement("span", {
+    title: `첨부 ${attachCount}개`,
+    "aria-label": `첨부 ${attachCount}개`
+  }, "\uD83D\uDCCE"))), !expanded && openFollows.length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "note-sub",
+    style: {
+      marginTop: -4
+    }
+  }, openFollows.map(followLine)), expanded && /*#__PURE__*/React.createElement("div", {
+    id: `note-details-${entry.id}`,
+    className: "note-sub"
+  }, entry.bodyHtml ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: "#444",
+      whiteSpace: "pre-wrap",
+      wordBreak: "break-word",
+      lineHeight: 1.7
+    },
+    dangerouslySetInnerHTML: {
+      __html: sanitizeMemoHtml(entry.bodyHtml)
+    }
+  }) : entry.body && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 14,
+      color: "#444",
+      whiteSpace: "pre-wrap",
+      wordBreak: "break-word",
+      lineHeight: 1.7
+    }
+  }, entry.body), follows.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: "#888",
+      marginBottom: 2
+    }
+  }, "\uD6C4\uC18D \uC870\uCE58"), follows.map(followLine)), /*#__PURE__*/React.createElement(PhotoGallery, {
+    photos: entry.photos || (entry.photo ? [entry.photo] : [])
+  }), /*#__PURE__*/React.createElement(AttachList, {
+    attachments: entry.attachments || []
+  }), entry.tags && entry.tags.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 4,
+      flexWrap: "wrap",
+      marginTop: 8
+    }
+  }, entry.tags.map(t => /*#__PURE__*/React.createElement(TagChip, {
+    key: t,
+    tag: t
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      marginTop: 10,
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => onEdit(record),
+    style: {
+      padding: "6px 12px",
+      border: "1px solid #ddd",
+      borderRadius: 7,
+      background: "#fff",
+      color: "#444",
+      cursor: "pointer"
+    }
+  }, "\uC218\uC815"), task && /*#__PURE__*/React.createElement("button", {
+    onClick: () => onToggle(entry.id),
+    "aria-label": entry.done ? "미완료로 되돌리기" : "업무 완료 처리",
+    style: {
+      padding: "6px 12px",
+      border: "1px solid #ddd",
+      borderRadius: 7,
+      background: "#fff",
+      color: entry.done ? "#888" : "#16854b",
+      cursor: "pointer"
+    }
+  }, entry.done ? "↩ 미완료로" : "✓ 완료"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => onDelete(entry.id),
+    style: {
+      padding: "6px 12px",
+      border: "1px solid #fcc",
+      borderRadius: 7,
+      background: "#fff",
+      color: "#c0392b",
+      cursor: "pointer"
+    }
+  }, "\uC0AD\uC81C"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: "#bbb",
+      marginLeft: "auto"
+    }
+  }, fmtTs(entry.updatedAt)))));
 }
 
 // ══════════════════════════════════════════════════════════
@@ -4980,6 +5278,7 @@ function App({
   const [actionSort, setActionSort] = useState("priority");
   const [actionPriority, setActionPriority] = useState("all");
   const [actionView, setActionView] = useState("pending"); // pending|done
+  const [selectMode, setSelectMode] = useState(false);
   const [modal, setModal] = useState(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -5331,6 +5630,7 @@ function App({
       updatedAt: Date.now()
     } : e));
     setSelected(new Set());
+    setSelectMode(false);
   }
   function setSelectedKind(kind) {
     markDirty();
@@ -5341,6 +5641,7 @@ function App({
       updatedAt: now
     } : e));
     setSelected(new Set());
+    setSelectMode(false);
   }
   function deleteSelected() {
     markDirty();
@@ -5351,6 +5652,7 @@ function App({
       updatedAt: now
     } : e));
     setSelected(new Set());
+    setSelectMode(false);
   }
 
   // ── Supabase 수동 동기화 ─────────────────────────────
@@ -5568,6 +5870,7 @@ function App({
     done: false
   });
   const selActive = selected.size > 0;
+  const selecting = selectMode || selActive;
   const selBarRef = useRef(null);
   const diagRows = [["계정", user.email || user.id], ["상태", syncStatus], ["온라인", navigator.onLine ? "예" : "아니오"], ["로컬 변경 대기", localDirtyRef.current ? "있음" : "없음"], ["Pull 실행 중", pullInFlightRef.current ? "예" : "아니오"], ["예약된 Pull", pendingPullRef.current ? "있음" : "없음"], ["마지막 Pull", lastPullAtRef.current ? fmtTs(lastPullAtRef.current) : "기록 없음"], ["마지막 Push", lastPushAtRef.current ? fmtTs(lastPushAtRef.current) : "기록 없음"], ["마지막 Realtime", lastRealtimeAtRef.current ? fmtTs(lastRealtimeAtRef.current) : "기록 없음"], ["항목/분류/담당자", `${entries.length} / ${cats.length} / ${contacts.length}`], ["마지막 오류", lastErrorRef.current || "없음"]];
   if (!unlocked) return /*#__PURE__*/React.createElement(LockScreen, {
@@ -5691,7 +5994,10 @@ function App({
     entries: liveEntries,
     cats: cats,
     barRef: selBarRef,
-    onClear: () => setSelected(new Set()),
+    onClear: () => {
+      setSelected(new Set());
+      setSelectMode(false);
+    },
     onMarkDone: () => markDone(true),
     onMarkUndone: () => markDone(false),
     onDelete: deleteSelected,
@@ -6089,7 +6395,25 @@ function App({
       fontSize: 12,
       color: "#555"
     }
-  }, query ? `검색 결과 ${filtered.length}건` : `기록 ${filtered.length}건`), filtered.length > 0 && (() => {
+  }, query ? `검색 결과 ${filtered.length}건` : `기록 ${filtered.length}건`), filtered.length > 0 && /*#__PURE__*/React.createElement("button", {
+    "aria-pressed": selecting,
+    onClick: () => {
+      if (selecting) {
+        setSelectMode(false);
+        setSelected(new Set());
+      } else setSelectMode(true);
+    },
+    style: {
+      padding: "5px 9px",
+      border: "1px solid " + (selecting ? "#2980b9" : "#ccc"),
+      borderRadius: 7,
+      background: selecting ? "#eef4ff" : "#fff",
+      color: selecting ? "#2980b9" : "#555",
+      fontSize: 11,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, selecting ? "선택 끝" : "선택"), selecting && filtered.length > 0 && (() => {
     const all = filtered.every(e => selected.has(e.id));
     return /*#__PURE__*/React.createElement("button", {
       onClick: () => setSelected(all ? new Set() : new Set(filtered.map(e => e.id))),
@@ -6103,7 +6427,7 @@ function App({
         fontWeight: 700,
         cursor: "pointer"
       }
-    }, all ? "선택 해제" : "보이는 기록 모두 선택");
+    }, all ? "모두 해제" : "보이는 기록 모두 선택");
   })()), /*#__PURE__*/React.createElement("select", {
     "aria-label": "\uAE30\uB85D \uC815\uB82C",
     value: sortBy,
@@ -6126,9 +6450,10 @@ function App({
     text: query ? "검색 결과가 없습니다." : `${statusLabel} 기록이 없습니다.`
   }) : /*#__PURE__*/React.createElement("div", {
     style: {
-      display: "flex",
-      flexDirection: "column",
-      gap: 8
+      background: "#fff",
+      border: "1px solid #ddd",
+      borderRadius: 10,
+      overflow: "hidden"
     }
   }, filtered.map((e, i) => {
     const day = recordDay(e);
@@ -6137,20 +6462,26 @@ function App({
       key: e.id
     }, showDay && /*#__PURE__*/React.createElement("h3", {
       style: {
-        margin: i ? "10px 2px 0" : "0 2px",
+        margin: 0,
+        padding: "10px 12px 6px",
         fontSize: 12,
         fontWeight: 700,
-        color: "#555"
+        color: "#555",
+        background: "#f6f6f2",
+        borderBottom: "1px solid #e2e2dc",
+        borderTop: i ? "1px solid #e2e2dc" : "none"
       }
-    }, fmtRecordDay(day)), /*#__PURE__*/React.createElement(Card, {
+    }, fmtRecordDay(day)), /*#__PURE__*/React.createElement(NoteRow, {
       entry: e,
       snippet: snippets.get(e.id),
       cats: cats,
+      selectMode: selecting,
       selected: selected.has(e.id),
       onSelect: toggleSelect,
       onEdit: openEdit,
       onDelete: deleteEntry,
-      onToggle: toggleDone
+      onToggle: toggleDone,
+      onToggleFollow: toggleFollow
     }));
   }))), tab === "date" && /*#__PURE__*/React.createElement(DateView, {
     onDateChange: setCalendarDate,
@@ -6324,6 +6655,7 @@ function App({
     "aria-current": tab === t.id ? "page" : undefined,
     onClick: () => {
       setSelected(new Set());
+      setSelectMode(false);
       setTab(t.id);
     },
     style: {

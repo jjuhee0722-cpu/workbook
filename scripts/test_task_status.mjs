@@ -30,11 +30,11 @@ isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},N
 };
 const helpers=extractFunctions(html,['recordDay','fmtRecordDay','readEntryDraft','titleFromBody','entryTitle','listEntryDrafts','normalizeSearchText','searchTerms','findSpaced','matchRecord','pendingActions','sortActions','ActionList']);
 context.PRIS=[{id:'high',label:'긴급'},{id:'mid',label:'보통'},{id:'low',label:'낮음'}];context.getDday=()=>null;
-for(const name of ['CatBadge','PriBadge','DraftShelf','Card','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
+for(const name of ['CatBadge','PriBadge','DraftShelf','Card','NoteRow','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
 runInNewContext(transform(helpers+'\n'+selectionBar+'\n'+app,{presets:['react']}).code+'\nthis.renderApp=App;this.renderBar=SelectionBar;',context);
 function render(){cursor=0;return context.renderApp({user:{id:'test',email:'test@example.com'}});}
 function nodes(tree){return tree&&typeof tree==='object'?[tree,...(tree.children||[]).flat(Infinity).flatMap(nodes)]:[];}
-function cards(tree){return nodes(tree).filter(n=>n.type===context.Card);}
+function cards(tree){return nodes(tree).filter(n=>n.type===context.NoteRow);}
 function filter(tree,label){const n=nodes(tree).find(n=>n.type==='button'&&n.children.join('').startsWith(label+' ('));assert.ok(n,label);n.props.onClick();}
 function bar(tree){const n=nodes(tree).find(n=>n.type?.name==='SelectionBar');assert.ok(n);return context.renderBar(n.props);}
 let tree=render();assert.equal(cards(tree).length,3);assert.equal(cards(tree)[0].props.entry.id,'m');
@@ -152,9 +152,13 @@ context.NAV_TABS=[{id:'list',label:'기록'},{id:'actions',label:'할 일'}];
 nodes(nodes(render()).find(n=>n.type==='nav')).find(n=>n.type==='button'&&nodes(n).some(c=>c.children.includes('기록'))).props.onClick();
 setQuery('');filter(render(),'전체');tree=render();
 const before=JSON.parse(JSON.stringify(state[0]));
+assert.ok(!nodes(tree).some(n=>n.type==='button'&&n.children.includes('보이는 기록 모두 선택')));
+assert.ok(cards(tree).every(c=>c.props.selectMode===false));
+nodes(tree).find(n=>n.type==='button'&&n.children.includes('선택')).props.onClick();tree=render();
+assert.ok(cards(tree).every(c=>c.props.selectMode===true));
 nodes(tree).find(n=>n.type==='button'&&n.children.includes('보이는 기록 모두 선택')).props.onClick();tree=render();
 assert.equal(cards(tree).length,cards(tree).filter(c=>c.props.selected).length);
-assert.ok(nodes(render()).some(n=>n.type==='button'&&n.children.includes('선택 해제')));
+assert.ok(nodes(render()).some(n=>n.type==='button'&&n.children.includes('모두 해제')));
 let confirmText='';context.window={confirm:t=>{confirmText=t;return true;}};
 const toMemo=nodes(bar(render())).find(n=>n.type==='button'&&n.children.join('').startsWith('📝 메모로 바꾸기'));
 assert.ok(toMemo);toMemo.props.onClick();assert.match(confirmText,/메모로 바꿀까요/);
