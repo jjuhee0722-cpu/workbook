@@ -30,7 +30,7 @@ isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},N
 };
 const helpers=extractFunctions(html,['recordDay','fmtRecordDay','readEntryDraft','titleFromBody','entryTitle','listEntryDrafts','normalizeSearchText','searchTerms','findSpaced','matchRecord','pendingActions','sortActions','ActionList']);
 context.PRIS=[{id:'high',label:'긴급'},{id:'mid',label:'보통'},{id:'low',label:'낮음'}];context.getDday=()=>null;
-for(const name of ['CatBadge','PriBadge','DraftShelf','Card','NoteRow','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
+for(const name of ['CatBadge','PriBadge','DraftShelf','Card','NoteRow','SelectModeButton','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
 runInNewContext(transform(helpers+'\n'+selectionBar+'\n'+app,{presets:['react']}).code+'\nthis.renderApp=App;this.renderBar=SelectionBar;',context);
 function render(){cursor=0;return context.renderApp({user:{id:'test',email:'test@example.com'}});}
 function nodes(tree){return tree&&typeof tree==='object'?[tree,...(tree.children||[]).flat(Infinity).flatMap(nodes)]:[];}
@@ -148,7 +148,8 @@ setQuery('');tree=render();
 const before=JSON.parse(JSON.stringify(state[0]));
 assert.ok(!nodes(tree).some(n=>n.type==='button'&&n.children.includes('보이는 기록 모두 선택')));
 assert.ok(cards(tree).every(c=>c.props.selectMode===false));
-nodes(tree).find(n=>n.type==='button'&&n.children.includes('선택')).props.onClick();tree=render();
+const selBtn=nodes(tree).find(n=>n.type===context.SelectModeButton);assert.equal(selBtn.props.active,false);selBtn.props.onClick();tree=render();
+assert.equal(nodes(tree).find(n=>n.type===context.SelectModeButton).props.active,true);
 assert.ok(cards(tree).every(c=>c.props.selectMode===true));
 nodes(tree).find(n=>n.type==='button'&&n.children.includes('보이는 기록 모두 선택')).props.onClick();tree=render();
 assert.equal(cards(tree).length,cards(tree).filter(c=>c.props.selected).length);

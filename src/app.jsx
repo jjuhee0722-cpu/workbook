@@ -384,6 +384,7 @@ function App({user}) {
   const blankForm=()=>({kind:"memo",category:!query&&catFilter!=="all"?catFilter:(cats[0]?.id||"task"),title:"",body:"",priority:"mid",date:modal?.date||todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
   const selActive = selected.size>0;
   const selecting = selectMode||selActive;
+  function toggleSelecting(){if(selecting){setSelectMode(false);setSelected(new Set());}else setSelectMode(true);}
   const selBarRef  = useRef(null);
   const diagRows = [
     ["계정", user.email || user.id],
@@ -504,7 +505,7 @@ function App({user}) {
                 {tab==="list"&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
           <span style={{display:"flex",alignItems:"center",gap:8}}>
             <span role="status" style={{fontSize:12,color:"#555"}}>{query?`검색 결과 ${filtered.length}건`:`기록 ${filtered.length}건`}</span>
-            {filtered.length>0&&<button aria-pressed={selecting} onClick={()=>{if(selecting){setSelectMode(false);setSelected(new Set());}else setSelectMode(true);}} style={{padding:"5px 9px",border:"1px solid "+(selecting?"#2980b9":"#ccc"),borderRadius:7,background:selecting?"#eef4ff":"#fff",color:selecting?"#2980b9":"#555",fontSize:11,fontWeight:700,cursor:"pointer"}}>{selecting?"선택 끝":"선택"}</button>}
+            {filtered.length>0&&<SelectModeButton active={selecting} onClick={toggleSelecting}/>}
             {selecting&&filtered.length>0&&(()=>{const all=filtered.every(e=>selected.has(e.id));return <button onClick={()=>setSelected(all?new Set():new Set(filtered.map(e=>e.id)))} style={{padding:"5px 9px",border:"1px solid #ccc",borderRadius:7,background:"#fff",color:"#555",fontSize:11,fontWeight:700,cursor:"pointer"}}>{all?"모두 해제":"보이는 기록 모두 선택"}</button>;})()}
           </span>
           <select aria-label="기록 정렬" value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{padding:"6px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:12,background:"#fff",color:"#555"}}>
@@ -522,8 +523,8 @@ function App({user}) {
             <NoteRow entry={e} snippet={snippets.get(e.id)} cats={cats} selectMode={selecting} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow}/>
           </React.Fragment>;
         })}</div>)}
-        {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
-        {tab==="tag"    &&<TagView  entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
+        {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} selectMode={selecting} onSelectMode={toggleSelecting}/>}
+        {tab==="tag"    &&<TagView  entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} selectMode={selecting} onSelectMode={toggleSelecting}/>}
         {tab==="actions"&&<ActionList entries={liveEntries} cats={cats} view={actionView} onView={setActionView} sortBy={actionSort} onSort={setActionSort} priority={actionPriority} onPriority={setActionPriority} onToggleEntry={toggleDone} onToggleFollow={toggleFollow} onOpen={openEdit}/>}
         {tab==="contact"&&<ContactTab contacts={liveContacts} onSave={saveContacts} onForceSave={forceSaveContacts}/>}
       </div>

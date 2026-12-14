@@ -29,62 +29,6 @@ function PriBadge({id}) {
 }
 
 // ══════════════════════════════════════════════════════════
-//  항목 카드
-// ══════════════════════════════════════════════════════════
-function Card({entry:record,snippet,cats,selected,onSelect,onEdit,onDelete,onToggle}) {
-  const [expanded,setExpanded]=useState(false);
-  const task=isTask(record);
-  const entry=task?record:{...record,done:false};
-  const cat  = cats.find(c=>c.id===entry.category)||cats[0]||{color:"#888"};
-  const dday = getDday(entry.deadline);
-  return (
-    <div style={{background:selected?"#eef4ff":entry.done?"#f7f7f5":"#fff",border:"1px solid "+(selected?"#2980b9":entry.done?"#e5e5e0":"#ddd"),borderLeft:"4px solid "+(selected?"#2980b9":entry.done?"#bbb":cat.color),borderRadius:10,padding:"12px 14px",display:"flex",alignItems:"flex-start",gap:10,transition:"background 0.15s"}}>
-
-      {/* 선택 체크박스 */}
-      <input type="checkbox" aria-label={`${entry.title} 선택`} checked={selected} onChange={()=>onSelect(entry.id)} style={{marginTop:3,flexShrink:0,width:22,height:22,accentColor:"#2980b9",cursor:"pointer"}}/>
-
-      <div style={{flex:1,minWidth:0}}>
-        <div style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap",marginBottom:5}}>
-          <CatBadge id={entry.category} cats={cats}/>
-          <span style={{fontSize:11,color:"#555",fontWeight:600}}>{task?"할 일":"메모"}</span>
-          {task&&!entry.done&&<PriBadge id={entry.priority}/>}
-          {entry.date&&<span style={{fontSize:10,color:"#bbb"}}>{"📅 "+entry.date}</span>}
-          {task&&entry.deadline&&!entry.done&&dday&&(
-            <span style={{fontSize:10,fontWeight:700,color:dday.color,background:dday.color+"22",padding:"2px 7px",borderRadius:8}}>{"🗓 "+entry.deadline+" ("+dday.label+")"}</span>
-          )}
-          {task&&entry.done&&<span style={{fontSize:10,color:"#27ae60",fontWeight:700}}>✓ 완료</span>}
-        </div>
-        <button type="button" aria-expanded={expanded} aria-controls={`task-details-${entry.id}`} onClick={()=>setExpanded(v=>!v)} style={{display:"block",width:"100%",padding:0,border:0,background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit",fontSize:15,fontWeight:700,lineHeight:1.5,wordBreak:"break-word",color:entry.done?"#888":"#1a1a2e",textDecoration:entry.done?"line-through":"none"}}>{entry.title}<span style={{marginLeft:8,fontSize:11,color:"#777",fontWeight:400}}>{expanded?"▴ 접기":"▾ 펼치기"}</span></button>
-        {!expanded&&snippet&&<p style={{marginTop:6,fontSize:13,color:"#555",lineHeight:1.5,overflowWrap:"anywhere",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{snippet.before}<mark>{snippet.match}</mark>{snippet.after}</p>}
-        {!expanded&&!snippet&&<div style={{marginTop:6,fontSize:11,color:"#777"}}>{[entry.body||entry.bodyHtml?"내용 있음":"",(entry.photos?.length||entry.photo)?`사진 ${entry.photos?.length||1}장`:"",entry.attachments?.length?`첨부 ${entry.attachments.length}개`:""].filter(Boolean).join(" · ")}</div>}
-        {expanded&&<div id={`task-details-${entry.id}`} style={{borderTop:"1px solid #eee",paddingTop:10,marginTop:10}}>
-        {entry.bodyHtml?<div style={{fontSize:14,color:entry.done?"#bbb":"#666",marginTop:5,whiteSpace:"pre-wrap",wordBreak:"break-word",lineHeight:1.6}} dangerouslySetInnerHTML={{__html:sanitizeMemoHtml(entry.bodyHtml)}}/>:entry.body&&<div style={{fontSize:13,color:entry.done?"#bbb":"#666",marginTop:5,whiteSpace:"pre-wrap",wordBreak:"break-word",lineHeight:1.6}}>{entry.body}</div>}
-        {(entry.followUps||[]).map(a=><div key={a.id} style={{fontSize:13,marginTop:4}}>{a.done?"☑":"☐"} {a.text} {a.deadline}</div>)}
-        <div style={{opacity:entry.done?0.5:1}}>
-          <PhotoGallery photos={entry.photos||(entry.photo?[entry.photo]:[])} />
-          <AttachList attachments={entry.attachments||[]}/>
-        </div>
-        {entry.tags&&entry.tags.length>0&&(
-          <div style={{display:"flex",gap:4,flexWrap:"wrap",marginTop:6,opacity:entry.done?0.5:1}}>
-            {entry.tags.map(t=><TagChip key={t} tag={t}/>)}
-          </div>
-        )}
-        <div style={{fontSize:10,color:"#ccc",marginTop:5}}>{fmtTs(entry.updatedAt)}</div>
-        <div style={{display:"flex",gap:8,marginTop:12}}>
-          <button onClick={()=>onEdit(record)} style={{padding:"7px 12px",border:"1px solid #ddd",borderRadius:7,background:"#fff",color:"#444",cursor:"pointer"}}>수정</button>
-          <button onClick={()=>onDelete(entry.id)} style={{padding:"7px 12px",border:"1px solid #fcc",borderRadius:7,background:"#fff",color:"#c0392b",cursor:"pointer"}}>삭제</button>
-        </div>
-        </div>}
-      </div>
-
-      {task&&<div style={{display:"flex",flexDirection:"column",gap:4,flexShrink:0}}>
-        <button onClick={()=>onToggle(entry.id)} aria-label={entry.done?"미완료로 되돌리기":"업무 완료 처리"} style={{padding:"5px 8px",border:"1px solid #ddd",borderRadius:6,background:"#fff",fontSize:11,cursor:"pointer",color:entry.done?"#888":"#16854b",minWidth:44}}>{entry.done?"↩ 미완료로":"✓ 완료"}</button>
-      </div>}
-    </div>
-  );
-}
-
-// ══════════════════════════════════════════════════════════
 //  노트형 한 줄 기록 (기록 탭)
 // ══════════════════════════════════════════════════════════
 function notePreview(entry) {
@@ -143,6 +87,21 @@ function NoteRow({entry:record,snippet,cats,selectMode,selected,onSelect,onEdit,
       </div>}
     </div>
   );
+}
+
+// 한 줄 기록 묶음: 흰 상자 안에 줄을 쌓고, grouped면 기록일마다 머리말을 붙인다.
+function NoteRows({items,grouped,cats,selectMode,selectedIds,onSelect,onEdit,onDelete,onToggle,onToggleFollow}) {
+  return <div style={{background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden"}}>{items.map((e,i)=>{
+    const day=recordDay(e);
+    const showDay=grouped&&(i===0||recordDay(items[i-1])!==day);
+    return <React.Fragment key={e.id}>
+      {showDay&&<h3 style={{margin:0,padding:"10px 12px 6px",fontSize:12,fontWeight:700,color:"#555",background:"#f6f6f2",borderBottom:"1px solid #e2e2dc",borderTop:i?"1px solid #e2e2dc":"none"}}>{fmtRecordDay(day)}</h3>}
+      <NoteRow entry={e} cats={cats} selectMode={selectMode} selected={selectedIds.has(e.id)} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} onToggle={onToggle} onToggleFollow={onToggleFollow}/>
+    </React.Fragment>;
+  })}</div>;
+}
+function SelectModeButton({active,onClick}) {
+  return <button aria-pressed={active} onClick={onClick} style={{padding:"5px 9px",border:"1px solid "+(active?"#2980b9":"#ccc"),borderRadius:7,background:active?"#eef4ff":"#fff",color:active?"#2980b9":"#555",fontSize:11,fontWeight:700,cursor:"pointer"}}>{active?"선택 끝":"선택"}</button>;
 }
 
 // ══════════════════════════════════════════════════════════

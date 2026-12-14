@@ -1,4 +1,4 @@
-function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle}) {
+function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle,onToggleFollow,selectMode=false,onSelectMode}) {
   const [month,setMonth]=useState(()=>todayStr().slice(0,7));
   const [selectedDate,setDay]=useState(todayStr());
   function setSelectedDate(value){setDay(value);onDateChange?.(value);}
@@ -51,20 +51,21 @@ function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,o
     {showDetails&&<section aria-label="선택한 날짜의 업무" style={{marginTop:16}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
         <h3 style={{fontSize:15,color:"#1a1a2e"}}>{selectedDate} · {selectedItems.length}건</h3>
+        {selectedItems.length>0&&onSelectMode&&<span style={{marginLeft:"auto"}}><SelectModeButton active={selectMode} onClick={onSelectMode}/></span>}
         <button onClick={()=>setShowDetails(false)} aria-label="날짜별 업무 목록 닫기" style={{padding:"8px 12px",border:"1px solid #ddd",borderRadius:8,background:"#fff",cursor:"pointer"}}>닫기 ✕</button>
       </div>
-      {selectedItems.length?<div style={{display:"flex",flexDirection:"column",gap:8}}>{selectedItems.map(e=><Card key={e.id} entry={e} cats={cats} selected={selected.has(e.id)} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} onToggle={onToggle}/>)}</div>:<Empty text={"이 날짜에 작성된 기록이 없습니다."}/>}
+      {selectedItems.length?<NoteRows items={selectedItems} cats={cats} selectMode={selectMode} selectedIds={selected} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} onToggle={onToggle} onToggleFollow={onToggleFollow}/>:<Empty text={"이 날짜에 작성된 기록이 없습니다."}/>}
     </section>}
   </section>;
 }
 
-function TagView({entries,cats,selected,onSelect,onEdit,onDelete,onToggle}) {
+function TagView({entries,cats,selected,onSelect,onEdit,onDelete,onToggle,onToggleFollow,selectMode=false,onSelectMode}) {
   const [activeTag,setActiveTag]=useState(null);
   const tagMap={};
   entries.forEach(e=>(e.tags||[]).forEach(t=>{if(!tagMap[t])tagMap[t]=[];tagMap[t].push(e);}));
   const tags=Object.keys(tagMap).sort();
   if(!tags.length) return <Empty text="태그가 없습니다."/>;
-  return (<div><div style={{display:"flex",flexWrap:"wrap",gap:7,marginBottom:18}}>{tags.map(t=><TagChip key={t} tag={t+" ("+tagMap[t].length+")"} active={activeTag===t} onClick={()=>setActiveTag(activeTag===t?null:t)}/>)}</div>{activeTag&&(<div><div style={{fontSize:12,fontWeight:700,color:"#555",marginBottom:8}}>{"#"+activeTag+" — "+(tagMap[activeTag]||[]).length+"건"}</div><div style={{display:"flex",flexDirection:"column",gap:8}}>{(tagMap[activeTag]||[]).map(e=><Card key={e.id} entry={e} cats={cats} selected={selected.has(e.id)} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} onToggle={onToggle}/>)}</div></div>)}</div>);
+  return (<div><div style={{display:"flex",flexWrap:"wrap",gap:7,marginBottom:18}}>{tags.map(t=><TagChip key={t} tag={t+" ("+tagMap[t].length+")"} active={activeTag===t} onClick={()=>setActiveTag(activeTag===t?null:t)}/>)}</div>{activeTag&&(()=>{const items=(tagMap[activeTag]||[]).slice().sort((a,b)=>recordDay(b).localeCompare(recordDay(a))||(b.updatedAt||0)-(a.updatedAt||0));return <div><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:8}}><span style={{fontSize:12,fontWeight:700,color:"#555"}}>{"#"+activeTag+" — "+items.length+"건"}</span>{onSelectMode&&<SelectModeButton active={selectMode} onClick={onSelectMode}/>}</div><NoteRows items={items} grouped cats={cats} selectMode={selectMode} selectedIds={selected} onSelect={onSelect} onEdit={onEdit} onDelete={onDelete} onToggle={onToggle} onToggleFollow={onToggleFollow}/></div>;})()}</div>);
 }
 
 
