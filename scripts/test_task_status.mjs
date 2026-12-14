@@ -1,4 +1,4 @@
-import {loadAppSource} from './source.mjs';
+import {loadAppSource,extractFunctions} from './source.mjs';
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import {transform} from '@babel/standalone';
@@ -8,26 +8,42 @@ let app=html.slice(html.indexOf('function App({user})'),html.indexOf('const domR
 app=app.replace('useState([])','useState(seedEntries)').replace(/(const \[dbReady,\s*setDbReady\]\s*=\s*useState\()false/,'$1true');
 const selectionBar=html.slice(html.indexOf('function SelectionBar('),html.indexOf('// Store only a small'));
 let state=[],cursor=0;
+function fakeStorage(items){const map=new Map(Object.entries(items));return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null};}
+function draft(title){return JSON.stringify({version:1,form:{title,body:title?'':'내용만 적은 초안',tags:[]},tagInput:''});}
 const context={seedEntries:[
-  {id:'a',title:'미완료 업무',done:false,category:'task',updatedAt:1},
-  {id:'b',title:'완료 업무',body:'회의에서\n들은 단서',done:true,category:'meeting',updatedAt:2},
+  {id:'a',title:'미완료 업무',done:false,category:'task',date:'2026-12-01',updatedAt:1},
+  {id:'b',title:'완료 업무',body:'회의에서\n들은 단서',done:true,category:'meeting',date:'2026-11-30',updatedAt:2},
   {id:'c',title:'삭제 업무',done:false,deletedAt:1,category:'task'},
-  {id:'m',title:'수첩 기록',kind:'memo',category:'task',updatedAt:3,tags:['회의']},
+  {id:'m',title:'수첩 기록',kind:'memo',category:'task',date:'2026-12-14',updatedAt:3,tags:['회의']},
 ],React:{createElement:(type,props,...children)=>({type,props:props||{},children}),Fragment:'fragment'},
 useState(initial){const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return [state[i],value=>state[i]=typeof value==='function'?value(state[i]):value];},
 useEffect(){},useCallback:fn=>fn,useRef:current=>({current}),
-DEFAULT_CATS:[{id:'task',label:'할 일',color:'#123456'},{id:'meeting',label:'회의',color:'#123456'}],SS:null,LS:null,PW_SESSION:'session',PW_KEY:'pw',storageGet:()=>null,
-todayStr:()=> "2026-12-14",
+DEFAULT_CATS:[{id:'task',label:'할 일',color:'#123456'},{id:'meeting',label:'회의',color:'#123456'}],SS:null,LS:fakeStorage({
+  [JSON.stringify(['wb_entry_draft','test',null])]:draft('새로 쓰던 통화 메모'),
+  [JSON.stringify(['wb_entry_draft','test','a'])]:draft('미완료 업무 고치는 중'),
+  [JSON.stringify(['wb_entry_draft','test','c'])]:draft(''),
+  [JSON.stringify(['wb_entry_draft','other',null])]:draft('다른 계정'),
+  wb_lock_unrelated:'x',
+}),PW_SESSION:'session',PW_KEY:'pw',storageGet:(store,key)=>store?store.getItem(key):null,
+pad:n=>String(n).padStart(2,'0'),todayStr:()=>'2026-12-14',
 isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},NAV_TABS:[],colorToBg:c=>c+'18',fmtTs:String,
 };
-for(const name of ['Card','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
-runInNewContext(transform(selectionBar+'\n'+app,{presets:['react']}).code+'\nthis.renderApp=App;this.renderBar=SelectionBar;',context);
+const helpers=extractFunctions(html,['recordDay','fmtRecordDay','readEntryDraft','listEntryDrafts']);
+for(const name of ['DraftShelf','Card','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
+runInNewContext(transform(helpers+'\n'+selectionBar+'\n'+app,{presets:['react']}).code+'\nthis.renderApp=App;this.renderBar=SelectionBar;',context);
 function render(){cursor=0;return context.renderApp({user:{id:'test',email:'test@example.com'}});}
 function nodes(tree){return tree&&typeof tree==='object'?[tree,...(tree.children||[]).flat(Infinity).flatMap(nodes)]:[];}
 function cards(tree){return nodes(tree).filter(n=>n.type===context.Card);}
 function filter(tree,label){const n=nodes(tree).find(n=>n.type==='button'&&n.children.join('').startsWith(label+' ('));assert.ok(n,label);n.props.onClick();}
 function bar(tree){const n=nodes(tree).find(n=>n.type?.name==='SelectionBar');assert.ok(n);return context.renderBar(n.props);}
 let tree=render();assert.equal(cards(tree).length,3);assert.equal(cards(tree)[0].props.entry.id,'m');
+// 작성 날짜 최신순으로 정렬하고 날짜마다 머리글을 붙인다
+assert.deepEqual(cards(tree).map(c=>c.props.entry.id),['m','a','b']);
+const headings=nodes(tree).filter(n=>n.type==='h3').map(n=>n.children.join(''));
+assert.equal(headings.length,3);assert.ok(headings[0].includes('12월 14일')&&headings[0].includes('오늘'),headings[0]);
+// 이 기기에 남은 이 계정의 초안만 기록 화면에 보인다
+const shelf=nodes(tree).find(n=>n.type===context.DraftShelf);assert.ok(shelf);
+assert.equal(JSON.stringify(shelf.props.drafts.map(d=>[d.entryId,d.missing])),JSON.stringify([[null,false],['a',false],['c',true]]));
 filter(tree,'메모');tree=render();assert.equal(cards(tree).length,1);assert.equal(cards(tree)[0].props.entry.id,'m');
 cards(tree)[0].props.onSelect('m');tree=render();
 assert.ok(!nodes(bar(tree)).some(n=>n.children.join('').includes('선택한 업무 완료')));
@@ -58,6 +74,14 @@ assert.ok(!nodes(tree).some(n=>n.props['aria-label']==='기록 필터'));
 setQuery('회의');assert.equal(cards(render()).length,2);
 setQuery('삭제');assert.equal(cards(render()).length,0);
 setQuery('');assert.equal(cards(render())[0].props.entry.category,'task');
+// 초안 이어 쓰기: 새 기록 초안은 새 작성창, 기존 기록 초안은 그 기록의 작성창을 연다
+const editor=()=>nodes(render()).find(n=>n.type===context.EntryModal);
+const openDraft=d=>nodes(render()).find(n=>n.type===context.DraftShelf).props.onOpen(d);
+const shelfDrafts=nodes(render()).find(n=>n.type===context.DraftShelf).props.drafts;
+openDraft(shelfDrafts[0]);assert.equal(editor().props.initial.id,undefined);editor().props.onClose();
+openDraft(shelfDrafts[1]);assert.equal(editor().props.initial.id,'a');assert.equal(editor().props.initial.title,'미완료 업무');editor().props.onClose();
+assert.ok(!editor());
+setQuery('통화');assert.ok(!nodes(render()).some(n=>n.type===context.DraftShelf));setQuery('');
 setQuery("");
 nodes(render()).find(n=>n.children.includes("달력")).props.onClick();
 nodes(render()).find(n=>n.type===context.DateView).props.onDateChange("2026-12-11");
@@ -71,4 +95,4 @@ nodes(render()).find(n=>n.props["aria-label"]==="견적 요청 완료").props.on
 assert.ok(!nodes(render()).some(n=>n.props["aria-label"]==="견적 요청 완료"));
 assert.equal(state[0].find(e=>e.id==="m").title,"수첩 기록");
 assert.equal(state[0].find(e=>e.id==="m").followUps[0].done,true);
-console.log('OK: record filters, bulk completion, global search, excerpts and filter restoration passed.');
+console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, bulk completion, global search, excerpts and filter restoration passed.');

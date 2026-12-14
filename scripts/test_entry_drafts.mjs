@@ -45,6 +45,14 @@ const memo=tree=>nodes(tree).find(n=>n.type===context.MemoEditor);
 const button=(tree,label)=>nodes(tree).find(n=>n.type==="button"&&n.children.includes(label));
 let tree=render("first",{...blank,date:"2026-12-11"});
 assert.equal(button(tree,"메모").props["aria-pressed"],true);
+// 작성창 순서: 날짜 → 제목 → 내용 → 태그, 메모는 마감기한 없음, 저장 버튼은 스크롤 영역 밖 하단 고정
+const order=nodes(tree);
+const at=pred=>order.findIndex(pred);
+const dateAt=at(n=>n.props["aria-label"]==="기록일"),titleAt=at(n=>n.props.placeholder==="제목을 입력하세요"),memoAt=at(n=>n.type===context.MemoEditor),tagAt=at(n=>n.props.placeholder==="#태그 입력 후 Enter");
+assert.ok(dateAt>=0&&dateAt<titleAt&&titleAt<memoAt&&memoAt<tagAt,[dateAt,titleAt,memoAt,tagAt].join());
+assert.ok(!order.some(n=>n.props["aria-label"]==="마감기한"),"memo hides deadline");
+const scrollBody=order.find(n=>n.props.style?.overflowY==="auto");
+assert.ok(scrollBody&&!nodes(scrollBody).some(n=>n.type==="button"&&n.children.includes("저장")),"save button stays outside scroll area");
 button(tree,"할 일").props.onClick();
 assert.equal(tree.props.onClick,undefined);
 title(tree).props.onChange({target:{value:"작성 중"}});

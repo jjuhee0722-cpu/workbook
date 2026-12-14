@@ -208,6 +208,45 @@ function readEntryDraft(key) {
   }
 }
 
+// 이 기기에 남아 있는 작성 중 초안 목록 (저장하지 않고 닫은 글)
+function listEntryDrafts(userId, entries=[]) {
+  const drafts=[];
+  if(!LS) return drafts;
+  let keys=[];
+  try { keys=Array.from({length:LS.length},(_,i)=>LS.key(i)); } catch { return drafts; }
+  keys.forEach(key=>{
+    let parts;
+    try { parts=JSON.parse(key); } catch { return; }
+    if(!Array.isArray(parts)||parts[0]!=="wb_entry_draft"||parts[1]!==userId) return;
+    const draft=readEntryDraft(key);
+    if(!draft) return;
+    const entryId=parts[2]??null;
+    const missing=entryId!=null&&!entries.some(e=>e.id===entryId&&!e.deletedAt);
+    drafts.push({key,entryId,form:draft.form,missing});
+  });
+  return drafts.sort((a,b)=>(a.entryId==null?0:1)-(b.entryId==null?0:1));
+}
+
+function DraftShelf({drafts,onOpen}) {
+  if(!drafts.length) return null;
+  return (
+    <section aria-label="저장하지 않은 초안" style={{marginBottom:12,padding:"10px 12px",border:"1px solid #e2c97a",borderRadius:10,background:"#fffaf0"}}>
+      <div style={{fontSize:12,fontWeight:700,color:"#7a5a00",marginBottom:6}}>✎ 저장하지 않은 초안 {drafts.length}개 <span style={{fontWeight:400,color:"#8a7440"}}>· 이 기기에만 있음</span></div>
+      <div style={{display:"flex",flexDirection:"column",gap:4}}>
+        {drafts.map(d=>{
+          const kind=d.entryId==null?"새 기록":d.missing?"원본 삭제됨":"수정 중";
+          const title=d.form.title.trim()||(d.form.body||"").trim().split("\n")[0].slice(0,40)||"(내용 없음)";
+          return <button key={d.key} type="button" onClick={()=>onOpen(d)} style={{display:"flex",gap:8,alignItems:"baseline",width:"100%",padding:"8px 6px",border:0,borderTop:"1px solid #f0e2b8",background:"transparent",textAlign:"left",cursor:"pointer",fontFamily:"inherit"}}>
+            <span style={{flexShrink:0,fontSize:11,fontWeight:700,color:d.missing?"#a3281e":"#7a5a00"}}>{kind}</span>
+            <span style={{flex:1,minWidth:0,fontSize:14,color:"#1a1a2e",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{title}</span>
+            <span style={{flexShrink:0,fontSize:12,color:"#555"}}>이어 쓰기 ›</span>
+          </button>;
+        })}
+      </div>
+    </section>
+  );
+}
+
 function EntryModal({initial,userId,cats,onSubmit,onClose}) {
   const draftKey=JSON.stringify(["wb_entry_draft",userId,initial.id??null]);
   const [restored]=useState(()=>readEntryDraft(draftKey));
@@ -268,15 +307,22 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
   async function addPhotos(files){ setUploading(true); try{ const arr=await Promise.all(Array.from(files).map(uploadPhoto)); f("photos",[...(latest.current.form.photos||[]),...arr]); } catch(e){ alert("사진 업로드 실패: "+(e?.message||e)); } finally{ setUploading(false); } }
   async function addFiles(files){ setUploading(true); try{ const atts=await Promise.all(Array.from(files).map(uploadAttachment)); f("attachments",[...(latest.current.form.attachments||[]),...atts]); } catch(e){ alert("첨부 업로드 실패: "+(e?.message||e)); } finally{ setUploading(false); } }
 
+  const busy=saving||uploading;
   return (
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.55)",zIndex:300,display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
-      <div role="dialog" aria-modal="true" aria-labelledby="entry-editor-title" style={{background:"#fff",borderRadius:"16px 16px 0 0",padding:"20px 18px 36px",width:"100%",maxWidth:600,maxHeight:"92vh",overflowY:"auto",boxSizing:"border-box"}}>
-        <div style={{width:40,height:4,background:"#ddd",borderRadius:2,margin:"0 auto 16px"}}/>
-        <div id="entry-editor-title" style={{fontWeight:700,fontSize:16,color:"#1a1a2e",marginBottom:8}}>{initial.id?"항목 수정":"새 항목 추가"}</div>
-        <div role="status" style={{minHeight:20,marginBottom:8,fontSize:12,color:draftStatus==="error"?"#c0392b":"#555"}}>
-          {draftStatus==="restored"?"이 기기의 초안을 복원했습니다.":draftStatus==="saved"?"이 기기에 임시저장됨":draftStatus==="error"?"임시저장 실패. 창을 닫기 전에 내용을 복사하거나 저장해 주세요.":""}
+      <div role="dialog" aria-modal="true" aria-labelledby="entry-editor-title" style={{background:"#fff",borderRadius:"16px 16px 0 0",width:"100%",maxWidth:600,maxHeight:"92vh",display:"flex",flexDirection:"column",boxSizing:"border-box"}}>
+        <div style={{padding:"10px 18px 8px",borderBottom:"1px solid #eee",flexShrink:0}}>
+          <div style={{width:40,height:4,background:"#ddd",borderRadius:2,margin:"0 auto 10px"}}/>
+          <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:10}}>
+            <div id="entry-editor-title" style={{fontWeight:700,fontSize:16,color:"#1a1a2e"}}>{initial.id?"기록 수정":"새 기록"}</div>
+            <div role="status" style={{fontSize:12,color:draftStatus==="error"?"#c0392b":"#555",textAlign:"right"}}>
+              {draftStatus==="restored"?"이 기기의 초안을 복원했습니다.":draftStatus==="saved"?"이 기기에 임시저장됨":draftStatus==="error"?"임시저장 실패. 창을 닫기 전에 내용을 복사하거나 저장해 주세요.":""}
+            </div>
+          </div>
         </div>
-        <fieldset disabled={saving} style={{border:0,minWidth:0}}>
+
+        <div style={{flex:1,minHeight:0,overflowY:"auto",padding:"14px 18px 16px"}}>
+        <fieldset disabled={saving} style={{border:0,minWidth:0,margin:0,padding:0}}>
 
         <div role="group" aria-label="기록 유형" style={{display:"flex",gap:4,padding:4,marginBottom:12,background:"#e6e6e1",borderRadius:8}}>
           {[["memo","메모"],["task","할 일"]].map(([kind,label])=>{
@@ -285,22 +331,16 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
           })}
         </div>
 
-        <Lbl>분류</Lbl>
-        <MobSelect value={form.category} onChange={v=>f("category",v)} style={{marginBottom:12}}>
-          {cats.map(c=><option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
-        </MobSelect>
-
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:12}}>
-          {isTask(form)&&<div><Lbl>우선순위</Lbl><MobSelect value={form.priority} onChange={v=>f("priority",v)}>{PRIS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</MobSelect></div>}
-          <div><Lbl>기록일</Lbl><input type="date" value={form.date} onChange={e=>f("date",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/></div>
+          <div><Lbl>기록일</Lbl><input type="date" aria-label="기록일" value={form.date} onChange={e=>f("date",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/></div>
+          <div><Lbl>분류</Lbl><MobSelect value={form.category} onChange={v=>f("category",v)}>
+            {cats.map(c=><option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+          </MobSelect></div>
         </div>
-
-        {isTask(form)&&<><Lbl>🗓 마감기한 (선택)</Lbl>
-        <input type="date" value={form.deadline||""} onChange={e=>f("deadline",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box",marginBottom:12}}/></>}
 
         <Lbl>제목 *</Lbl>
         <input value={form.title} onChange={e=>f("title",e.target.value)} placeholder="제목을 입력하세요"
-          style={{width:"100%",padding:"11px 10px",border:"1px solid #ddd",borderRadius:8,fontSize:15,boxSizing:"border-box",marginBottom:12}}/>
+          style={{width:"100%",padding:"11px 10px",border:"1px solid #ddd",borderRadius:8,fontSize:16,boxSizing:"border-box",marginBottom:12}}/>
 
         <Lbl>내용</Lbl>
         <MemoEditor initial={restored?.form ?? initial} onChange={updateForm} disabled={saving}/>
@@ -316,6 +356,18 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
           })}
           <button type="button" onClick={()=>f("followUps",[...(latest.current.form.followUps||[]),{id:uid(),text:"",done:false}])}>+ 후속 조치</button>
         </fieldset>
+
+        <div style={{marginTop:12}}><Lbl>태그 (검색할 때 쓸 단어)</Lbl></div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:(form.tags||[]).length?8:0}}>{(form.tags||[]).map(t=><TagChip key={t} tag={t} onRemove={()=>f("tags",form.tags.filter(x=>x!==t))}/>)}</div>
+        <div style={{display:"flex",gap:6,marginBottom:14}}>
+          <input value={tagInput} onChange={e=>updateDraft(latest.current.form,e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();addTag();}}} placeholder="#태그 입력 후 Enter" style={{flex:1,minWidth:0,padding:"10px",border:"1px solid #ddd",borderRadius:8,fontSize:14}}/>
+          <button onClick={addTag} style={{padding:"10px 14px",border:"1px solid #ddd",borderRadius:8,background:"#fff",fontSize:13,cursor:"pointer"}}>추가</button>
+        </div>
+
+        {isTask(form)&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
+          <div><Lbl>우선순위</Lbl><MobSelect value={form.priority} onChange={v=>f("priority",v)}>{PRIS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</MobSelect></div>
+          <div><Lbl>🗓 마감기한 (선택)</Lbl><input type="date" aria-label="마감기한" value={form.deadline||""} onChange={e=>f("deadline",e.target.value)} style={{width:"100%",padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/></div>
+        </div>}
 
         <Lbl>📷 사진 (여러 장 가능)</Lbl>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10,alignItems:"flex-start"}}>
@@ -347,22 +399,17 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
         )}
         <button onClick={()=>!uploading&&fileRef.current?.click()} style={{width:"100%",padding:"10px",border:"2px dashed #ddd",borderRadius:8,background:"#fafafa",fontSize:13,cursor:uploading?"default":"pointer",color:"#888",marginBottom:12}}>{uploading?"⟳ 업로드 중…":"📎 파일 선택 (PDF·엑셀·Word 등)"}</button>
         <input ref={fileRef} type="file" multiple style={{display:"none"}} onChange={e=>{if(e.target.files.length)addFiles(e.target.files);e.target.value="";}}/>
-
-
-        <Lbl>태그</Lbl>
-        <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>{(form.tags||[]).map(t=><TagChip key={t} tag={t} onRemove={()=>f("tags",form.tags.filter(x=>x!==t))}/>)}</div>
-        <div style={{display:"flex",gap:6,marginBottom:20}}>
-          <input value={tagInput} onChange={e=>updateDraft(latest.current.form,e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();addTag();}}} placeholder="#태그 입력 후 Enter" style={{flex:1,minWidth:0,padding:"10px",border:"1px solid #ddd",borderRadius:8,fontSize:14}}/>
-          <button onClick={addTag} style={{padding:"10px 14px",border:"1px solid #ddd",borderRadius:8,background:"#fff",fontSize:13,cursor:"pointer"}}>추가</button>
-        </div>
-
-        {saveError&&<p role="alert" style={{fontSize:13,color:"#c0392b",marginBottom:8}}>{saveError}</p>}
-        <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
-          {draftStatus&&<button type="button" disabled={uploading} onClick={()=>{if(window.confirm("작성 중인 초안을 삭제할까요?")){clearDraft();onClose();}}} style={{padding:"10px",border:0,background:"transparent",color:"#a3281e",cursor:"pointer"}}>초안 삭제</button>}
-          <button onClick={closeEditor} disabled={uploading} style={{flex:1,padding:"13px",border:"1px solid #ddd",borderRadius:10,background:"#fff",fontSize:15,cursor:"pointer",color:"#555"}}>닫기</button>
-          <button onClick={saveEntry} disabled={uploading||!form.title.trim()} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{saving?"저장 중…":initial.id?"수정 완료":"저장"}</button>
-        </div>
         </fieldset>
+        </div>
+
+        <div style={{flexShrink:0,borderTop:"1px solid #eee",padding:"10px 18px calc(12px + env(safe-area-inset-bottom))",background:"#fff"}}>
+          {saveError&&<p role="alert" style={{fontSize:13,color:"#c0392b",margin:"0 0 8px"}}>{saveError}</p>}
+          <div style={{display:"flex",flexWrap:"wrap",gap:10}}>
+            {draftStatus&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm("작성 중인 초안을 삭제할까요?")){clearDraft();onClose();}}} style={{padding:"10px",border:0,background:"transparent",color:"#a3281e",cursor:"pointer"}}>초안 삭제</button>}
+            <button onClick={closeEditor} disabled={busy} style={{flex:1,padding:"13px",border:"1px solid #ddd",borderRadius:10,background:"#fff",fontSize:15,cursor:"pointer",color:"#555"}}>닫기</button>
+            <button onClick={saveEntry} disabled={busy||!form.title.trim()} style={{flex:2,padding:"13px",border:"none",borderRadius:10,background:"#1a1a2e",color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer"}}>{saving?"저장 중…":initial.id?"수정 완료":"저장"}</button>
+          </div>
+        </div>
       </div>
     </div>
   );

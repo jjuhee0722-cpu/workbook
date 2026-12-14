@@ -165,6 +165,21 @@ const isTask = entry => entry.kind !== "memo";
 // ── 유틸 ─────────────────────────────────────────────────
 const pad      = n => String(n).padStart(2,"0");
 const todayStr = () => { const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+// 기록이 속한 날짜: 수첩에 적은 작성 날짜, 없으면 등록 시각의 날짜
+function recordDay(entry) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(entry.date||"")) return entry.date;
+  const ts = entry.createdAt || entry.updatedAt;
+  if (!ts) return "";
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function fmtRecordDay(day) {
+  if (!day) return "날짜 없음";
+  const [y,m,d] = day.split("-").map(Number);
+  const week = "일월화수목금토"[new Date(y,m-1,d).getDay()];
+  const label = (y===new Date().getFullYear()?"":y+"년 ")+`${m}월 ${d}일 (${week})`;
+  return day===todayStr() ? label+" · 오늘" : label;
+}
 const fmtTs    = ts => { const d=new Date(ts); return `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const uid      = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 

@@ -12,3 +12,13 @@ export async function loadAppSource(){
   }));
   return {html,files,source:parts.join('\n')};
 }
+
+// Test helper: return the source text of top-level functions (from `function name(` to its closing `}` at column 0).
+export function extractFunctions(source,names){
+  return names.map(name=>{
+    const start=source.indexOf(`\nfunction ${name}(`);
+    if(start<0)throw new Error('Function not found: '+name);
+    const end=source.indexOf('\n}\n',start);
+    return source.slice(start+1,end+2);
+  }).join('\n');
+}

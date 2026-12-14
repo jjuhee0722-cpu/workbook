@@ -214,6 +214,12 @@ function App({user}) {
   // ── 항목 CRUD ────────────────────────────────────────
   const openNew  = ()  => setModal({entry:null,date:tab==="date"&&calendarDate||todayStr()});
   const openEdit = (e) => setModal({entry:e});
+  // 이 기기에 남은 초안 열기: 원본 기록이 있으면 그 기록의 작성창, 없으면 새 기록 작성창 (초안은 작성창이 복원)
+  function openDraft(draft) {
+    if(draft.entryId==null) { setModal({entry:null}); return; }
+    const entry=dataRef.current.entries.find(e=>e.id===draft.entryId&&isLiveRecord(e));
+    setModal({entry:entry||{...draft.form,id:draft.entryId}});
+  }
   const closeModal=()  => setModal(null);
 
   async function submitForm(form) {
@@ -370,8 +376,9 @@ function App({user}) {
     }
     return index>=0 || [e.title,...(e.tags||[]),...(e.followUps||[]).map(a=>a.text)].some(value=>(value||"").toLowerCase().includes(query));
   }).sort((a,b)=>{
-    if(sortBy==="date_desc") return (b.date||"").localeCompare(a.date||"") || b.updatedAt-a.updatedAt;
-    if(sortBy==="date_asc") return (a.date||"").localeCompare(b.date||"") || a.updatedAt-b.updatedAt;
+    // 최신순/오래된순은 수첩에 적은 날짜(작성 날짜) 기준, 같은 날짜 안에서는 수정 시각 기준
+    if(sortBy==="date_desc") return recordDay(b).localeCompare(recordDay(a))||(b.updatedAt||0)-(a.updatedAt||0);
+    if(sortBy==="date_asc") return recordDay(a).localeCompare(recordDay(b))||(a.updatedAt||0)-(b.updatedAt||0);
     const aActive=isTask(a)&&!a.done, bActive=isTask(b)&&!b.done;
     if(aActive!==bActive) return aActive?-1:1;
     if(aActive){
@@ -388,6 +395,7 @@ function App({user}) {
     return b.updatedAt-a.updatedAt;
   });
 
+  const drafts=listEntryDrafts(user.id,entries);
   const blankForm=()=>({kind:"memo",category:!query&&catFilter!=="all"?catFilter:(cats[0]?.id||"task"),title:"",body:"",priority:"mid",date:modal?.date||todayStr(),deadline:"",tags:[],photos:[],attachments:[],done:false});
   const selActive = selected.size>0;
   const selBarRef  = useRef(null);
@@ -499,24 +507,32 @@ function App({user}) {
       <div style={{padding:"16px 14px calc(96px + env(safe-area-inset-bottom))",maxWidth:760,margin:"0 auto"}}>
         {(syncStatus==="error"||syncStatus==="offline")&&<div role="status" style={{marginBottom:14,padding:12,border:"1px solid #e8c5b6",borderRadius:10,background:"#fff5ef",color:"#8b4123",fontSize:12,lineHeight:1.6}}>{syncStatus==="offline"?"오프라인입니다. 변경 내용은 이 기기에 보관되며 연결 후 동기화합니다.":"클라우드 동기화를 완료하지 못했습니다. 진단에서 오류를 확인하고 다시 시도해 주세요."}<button onClick={()=>setShowDiag(true)} style={{marginLeft:8,padding:6,border:0,background:"transparent",textDecoration:"underline",color:"inherit",cursor:"pointer"}}>상태 확인</button></div>}
         {tab==="list"&&(
-          <div style={{display:"flex",gap:8,marginBottom:12}}>
-            <div style={{flex:1,minWidth:0,position:"relative"}}>
-              <span style={{position:"absolute",left:10,top:"50%",transform:"translateY(-50%)",color:"#aaa",fontSize:14,pointerEvents:"none"}}>🔍</span>
-              <input type="search" aria-label="전체 기록 검색" value={search} onChange={e=>{setSearch(e.target.value);setSelected(new Set());}} placeholder="제목, 내용, 태그 검색" style={{width:"100%",padding:"10px 10px 10px 34px",border:"1px solid #ddd",borderRadius:8,fontSize:14,boxSizing:"border-box"}}/>
-            </div>
-            <select aria-label="기록 정렬" value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{padding:"10px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:12,background:"#fff",color:"#555",flexShrink:0}}>
-              <option value="priority">마감임박순</option>
-              <option value="date_desc">최신순</option>
-              <option value="date_asc">오래된순</option>
-            </select>
+          <div style={{position:"relative",marginBottom:12}}>
+            <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"#888",fontSize:16,pointerEvents:"none"}}>🔍</span>
+            <input type="search" aria-label="전체 기록 검색" value={search} onChange={e=>{setSearch(e.target.value);setSelected(new Set());}} placeholder="단어로 기록 찾기 (제목·내용·태그)" style={{width:"100%",padding:"13px 12px 13px 40px",border:"1.5px solid #c9c9c2",borderRadius:10,fontSize:16,background:"#fff",boxSizing:"border-box"}}/>
           </div>
         )}
-        {["list","date","tag"].includes(tab)&&!(tab==="list"&&query)&&<div role="group" aria-label="기록 필터" style={{display:"flex",gap:4,marginBottom:14,padding:5,background:"#e6e6e1",borderRadius:8}}>
+        {tab==="list"&&!query&&<DraftShelf drafts={drafts} onOpen={openDraft}/>}
+        {["list","date","tag"].includes(tab)&&!(tab==="list"&&query)&&<div role="group" aria-label="기록 필터" style={{display:"flex",gap:4,marginBottom:tab==="list"?8:14,padding:5,background:"#e6e6e1",borderRadius:8}}>
           {statusOptions.map(([value,label])=><button key={value} aria-pressed={statusFilter===value} onClick={()=>changeStatusFilter(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:statusFilter===value?"#fff":"transparent",color:statusFilter===value?"#1a1a2e":"#555",fontSize:12,fontWeight:700,cursor:"pointer"}}>{label} ({statusCounts[value]})</button>)}
         </div>}
-        {tab==="list"&&query&&<div role="status" style={{fontSize:12,color:"#555",marginBottom:8}}>검색 결과 {filtered.length}건</div>}
+        {tab==="list"&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
+          <span role="status" style={{fontSize:12,color:"#555"}}>{query?`검색 결과 ${filtered.length}건`:`기록 ${filtered.length}건`}</span>
+          <select aria-label="기록 정렬" value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{padding:"6px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:12,background:"#fff",color:"#555"}}>
+            <option value="date_desc">최신순</option>
+            <option value="date_asc">오래된순</option>
+            <option value="priority">마감임박순</option>
+          </select>
+        </div>}
 
-        {tab==="list"&&(filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":`${statusLabel} 기록이 없습니다.`}/>:<div style={{display:"flex",flexDirection:"column",gap:8}}>{filtered.map((e,i)=><React.Fragment key={e.id}>{sortBy!=="priority"&&(!i||filtered[i-1].date!==e.date)&&<h3 style={{fontSize:14,margin:"12px 0 2px"}}>{e.date||"기록일 없음"}</h3>}<Card key={e.id} entry={e} snippet={snippets.get(e.id)} cats={cats} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/></React.Fragment>)}</div>)}
+        {tab==="list"&&(filtered.length===0?<Empty text={query?"검색 결과가 없습니다.":`${statusLabel} 기록이 없습니다.`}/>:<div style={{display:"flex",flexDirection:"column",gap:8}}>{filtered.map((e,i)=>{
+          const day=recordDay(e);
+          const showDay=sortBy!=="priority"&&(i===0||recordDay(filtered[i-1])!==day);
+          return <React.Fragment key={e.id}>
+            {showDay&&<h3 style={{margin:i?"10px 2px 0":"0 2px",fontSize:12,fontWeight:700,color:"#555"}}>{fmtRecordDay(day)}</h3>}
+            <Card entry={e} snippet={snippets.get(e.id)} cats={cats} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>
+          </React.Fragment>;
+        })}</div>)}
         {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={statusEntries} statusLabel={statusLabel} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
         {tab==="tag"    &&<TagView  entries={statusEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
         {tab==="actions"&&<section aria-label="남은 할 일"><h3>남은 할 일</h3>

@@ -1,7 +1,7 @@
 import {runInNewContext} from 'node:vm';
 import assert from 'node:assert/strict';
 import {transform} from '@babel/standalone';
-import {loadAppSource} from './source.mjs';
+import {loadAppSource,extractFunctions} from './source.mjs';
 const {source}=await loadAppSource();
 let app=source.slice(source.indexOf('function App({user})'),source.indexOf('const domRoot'));
 app=app.replace('useState([])','useState(seedEntries)').replace(/(const \[dbReady,\s*setDbReady\]\s*=\s*useState\()false/,'$1true');
@@ -14,14 +14,15 @@ useRef(initial){const i=refCursor++;return refs[i]||(refs[i]={current:initial});
 useCallback:fn=>fn,
 useEffect(fn){if(/dataRef\.current\s*=\s*\{\s*entries/.test(String(fn)))dataEffect=fn;},
 DEFAULT_CATS:[{id:'task',label:'원래 분류',color:'#123456'}],SS:null,LS:null,PW_SESSION:'s',PW_KEY:'p',storageGet:()=>null,
+pad:n=>String(n).padStart(2,'0'),todayStr:()=>'2026-12-14',listEntryDrafts:()=>[],
 isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},NAV_TABS:[],colorToBg:c=>c+'18',fmtTs:String,
 withSyncLock:fn=>fn(),withRetry:fn=>fn(),migrateEntry:e=>e,migrateContact:e=>e,
 mergeRecords:local=>local,sameRecords:()=>true,
 async sbPullRows(){return {entries:[],contacts:[],cats:context.DEFAULT_CATS};},
 sbPushRows(_id,entries){pushed=entries;return new Promise(resolve=>pushResolve=resolve);},
 };
-for(const name of ['Card','Empty','DateView','TagView','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen','SelectionBar'])context[name]=function(){};
-runInNewContext(transform(app,{presets:['react']}).code+'\nthis.App=App;',context);
+for(const name of ['Card','Empty','DateView','TagView','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen','SelectionBar','DraftShelf'])context[name]=function(){};
+runInNewContext(transform(extractFunctions(source,['recordDay','fmtRecordDay'])+'\n'+app,{presets:['react']}).code+'\nthis.App=App;',context);
 function render(){cursor=0;refCursor=0;const tree=context.App({user:{id:'test',email:'test@example.com'}});dataEffect?.();return tree;}
 function nodes(t){return t&&typeof t==='object'?[t,...(t.children||[]).flat(Infinity).flatMap(nodes)]:[];}
 let tree=render();const toggle=nodes(tree).find(n=>n.type===context.Card).props.onToggle;toggle('a');render();
