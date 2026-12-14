@@ -198,3 +198,13 @@ assert.ok(!mini());
 nodes(render()).find(n=>n.type==='button'&&n.children.includes('‹ 돌아가기')).props.onClick();
 assert.equal(mini().props.selectedDate,'2026-12-01');
 console.log('OK: home mini calendar selection and detail screen passed.');
+
+// 할 일 탭에서 연 기록은 수정창이 아니라 상세 화면, 돌아가면 다시 할 일 탭
+context.NAV_TABS=[{id:'actions',label:'할 일'}];context.useWide=()=>false;state=[];tree=render();
+nodes(nodes(tree).find(n=>n.type==='nav')).find(n=>n.type==='button'&&nodes(n).some(c=>c.children.includes('할 일'))).props.onClick();
+actionNode().props.onOpen(context.seedEntries[0]);
+assert.ok(!editor());assert.ok(!actionNode());
+assert.equal(cards(render())[0].props.defaultExpanded,true);
+nodes(render()).find(n=>n.type==='button'&&n.children.includes('‹ 돌아가기')).props.onClick();
+assert.ok(actionNode());
+console.log('OK: to-do opens the detail screen and returns to the to-do tab.');

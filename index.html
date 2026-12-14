@@ -5610,7 +5610,8 @@ function App({
   const [actionView, setActionView] = useState("pending"); // pending|done
   const [selectMode, setSelectMode] = useState(false);
   const [miniDate, setMiniDate] = useState(""); // 작은 달력에서 고른 날짜
-  const [detailId, setDetailId] = useState(null); // 홈에서 연 상세 화면의 기록
+  const [detailId, setDetailId] = useState(null); // 상세 화면으로 연 기록
+  const [detailFrom, setDetailFrom] = useState("list"); // 상세 화면을 열기 전 탭
   const [openId, setOpenId] = useState(null); // 검색 결과에서 연 기록
   const [findYear, setFindYear] = useState("");
   const [findMonth, setFindMonth] = useState("");
@@ -6232,8 +6233,14 @@ function App({
   function openDetail(entry) {
     setSelected(new Set());
     setSelectMode(false);
+    setDetailFrom(tab);
+    setTab("list");
     setDetailId(entry.id);
     window.scrollTo?.(0, 0);
+  }
+  function closeDetail() {
+    setDetailId(null);
+    setTab(detailFrom);
   }
   const syncLabel = syncStatus === "syncing" ? "⟳ 동기화중" : syncStatus === "ok" ? "☁ 동기화됨" : syncStatus === "error" ? "⚠ 동기화 오류" : syncStatus === "offline" ? "⚡ 오프라인" : "☁ 동기화";
   const noteRow = (e, extra) => /*#__PURE__*/React.createElement(NoteRow, _extends({
@@ -6271,7 +6278,7 @@ function App({
       display: wide ? "flex" : "block"
     }
   }, wide && /*#__PURE__*/React.createElement(SideNav, {
-    tab: tab,
+    tab: detail ? detailFrom : tab,
     cats: cats,
     catFilter: catFilter,
     todoCount: totalActive,
@@ -6739,7 +6746,7 @@ function App({
     cats: cats,
     wide: wide,
     onOpen: openDetail
-  }), tab === "list" && query && /*#__PURE__*/React.createElement("div", {
+  }), tab === "list" && !detail && query && /*#__PURE__*/React.createElement("div", {
     role: "group",
     "aria-label": "\uAC80\uC0C9 \uBC94\uC704",
     style: {
@@ -6865,7 +6872,7 @@ function App({
       onOpen: setOpenId,
       active: opened?.id === e.id
     } : undefined));
-  }))), opened && /*#__PURE__*/React.createElement("article", {
+  }))), !detail && opened && /*#__PURE__*/React.createElement("article", {
     "aria-label": "\uC120\uD0DD\uD55C \uAE30\uB85D",
     style: {
       flex: "1.3 1 0",
@@ -6916,7 +6923,7 @@ function App({
       margin: "0 auto"
     }
   }, /*#__PURE__*/React.createElement("button", {
-    onClick: () => setDetailId(null),
+    onClick: closeDetail,
     style: {
       minHeight: 40,
       marginBottom: 10,
@@ -6983,7 +6990,7 @@ function App({
     onPriority: setActionPriority,
     onToggleEntry: toggleDone,
     onToggleFollow: toggleFollow,
-    onOpen: openEdit
+    onOpen: openDetail
   }), tab === "contact" && /*#__PURE__*/React.createElement(ContactTab, {
     contacts: liveContacts,
     onSave: saveContacts,

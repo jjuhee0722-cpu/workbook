@@ -13,7 +13,8 @@ function App({user}) {
   const [actionView, setActionView] = useState("pending"); // pending|done
   const [selectMode, setSelectMode] = useState(false);
   const [miniDate,   setMiniDate]   = useState("");    // 작은 달력에서 고른 날짜
-  const [detailId,   setDetailId]   = useState(null);  // 홈에서 연 상세 화면의 기록
+  const [detailId,   setDetailId]   = useState(null);  // 상세 화면으로 연 기록
+  const [detailFrom, setDetailFrom] = useState("list"); // 상세 화면을 열기 전 탭
   const [openId,     setOpenId]     = useState(null);  // 검색 결과에서 연 기록
   const [findYear,   setFindYear]   = useState("");
   const [findMonth,  setFindMonth]  = useState("");
@@ -404,7 +405,8 @@ function App({user}) {
   function showTab(id){setSelected(new Set());setSelectMode(false);setDetailId(null);setTab(id);}
   function showCalendar(){setSelected(new Set());setSelectMode(false);setDetailId(null);setCalendarDate("");setCalendarVisit(v=>v+1);setTab("date");}
   function showCategory(id){setSearch("");setCatFilter(id);setSelected(new Set());setSelectMode(false);setDetailId(null);setTab("list");}
-  function openDetail(entry){setSelected(new Set());setSelectMode(false);setDetailId(entry.id);window.scrollTo?.(0,0);}
+  function openDetail(entry){setSelected(new Set());setSelectMode(false);setDetailFrom(tab);setTab("list");setDetailId(entry.id);window.scrollTo?.(0,0);}
+  function closeDetail(){setDetailId(null);setTab(detailFrom);}
   const syncLabel=syncStatus==="syncing"?"⟳ 동기화중":syncStatus==="ok"?"☁ 동기화됨":syncStatus==="error"?"⚠ 동기화 오류":syncStatus==="offline"?"⚡ 오프라인":"☁ 동기화";
   const noteRow=(e,extra)=><NoteRow entry={e} snippet={snippets.get(e.id)} cats={cats} selectMode={selecting} selected={selected.has(e.id)} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} {...extra}/>;
   const diagRows = [
@@ -426,7 +428,7 @@ function App({user}) {
 
   return (
     <div style={{fontFamily:"'Noto Sans KR','Apple SD Gothic Neo',sans-serif",minHeight:"100vh",background:"#f7f6f2",WebkitFontSmoothing:"antialiased",display:wide?"flex":"block"}}>
-      {wide&&<SideNav tab={tab} cats={cats} catFilter={catFilter} todoCount={totalActive} syncLabel={syncLabel} onNew={openNew} onTab={showTab} onCalendar={()=>showCalendar()} onCategory={showCategory} onSync={()=>setShowDiag(true)} onMenu={()=>setShowSidebar(true)}/>}
+      {wide&&<SideNav tab={detail?detailFrom:tab} cats={cats} catFilter={catFilter} todoCount={totalActive} syncLabel={syncLabel} onNew={openNew} onTab={showTab} onCalendar={()=>showCalendar()} onCategory={showCategory} onSync={()=>setShowDiag(true)} onMenu={()=>setShowSidebar(true)}/>}
       <div style={{flex:1,minWidth:0}}>
 
       {/* 헤더 + 선택바 + 탭바 — 하나의 sticky 컨테이너로 묶어 높이 자동 계산 */}
@@ -525,7 +527,7 @@ function App({user}) {
         )}
         {tab==="list"&&!detail&&!query&&<DraftShelf drafts={drafts} onOpen={openDraft}/>}
         {home&&<WeekStrip entries={liveEntries} cats={cats} wide={wide} onOpen={openDetail}/>}
-        {tab==="list"&&query&&<div role="group" aria-label="검색 범위" style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
+        {tab==="list"&&!detail&&query&&<div role="group" aria-label="검색 범위" style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}}>
           {[["검색 연도",findYear,setFindYear,[["","전체 연도"],...years.map(y=>[y,y+"년"])]],
             ["검색 월",findMonth,setFindMonth,[["","전체 월"],...Array.from({length:12},(_,i)=>[pad(i+1),(i+1)+"월"])]],
             ["검색 분류",findCat,setFindCat,[["","분류 전체"],...cats.map(c=>[c.id,c.label])]]].map(([name,value,set,options])=>
@@ -557,7 +559,7 @@ function App({user}) {
           </React.Fragment>;
         })}</div>}
         </div>}
-        {opened&&<article aria-label="선택한 기록" style={{flex:"1.3 1 0",minWidth:0,background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden",position:wide?"sticky":"static",top:80}}>
+        {!detail&&opened&&<article aria-label="선택한 기록" style={{flex:"1.3 1 0",minWidth:0,background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden",position:wide?"sticky":"static",top:80}}>
           {!wide&&<button onClick={()=>setOpenId(null)} style={{padding:"12px",border:0,background:"transparent",color:"#14654f",fontWeight:700,cursor:"pointer"}}>‹ 검색 결과로</button>}
           <div style={{padding:"12px 14px 0",fontSize:12,color:"#5a6158"}}>{fmtRecordDay(recordDay(opened))}</div>
           <React.Fragment key={opened.id}>{noteRow(opened,{defaultExpanded:true,selectMode:false,snippet:null})}</React.Fragment>
@@ -565,7 +567,7 @@ function App({user}) {
         {home&&wide&&<div style={{width:260,flexShrink:0}}><MiniMonth entries={liveEntries} cats={cats} selectedDate={miniDate} onSelectDate={setMiniDate} onOpen={openDetail}/></div>}
         </div>
         {detail&&<div style={{maxWidth:860,margin:"0 auto"}}>
-          <button onClick={()=>setDetailId(null)} style={{minHeight:40,marginBottom:10,padding:"0 14px",border:"1px solid #cfccc0",borderRadius:8,background:"#fff",color:"#173f35",fontWeight:700,cursor:"pointer"}}>‹ 돌아가기</button>
+          <button onClick={closeDetail} style={{minHeight:40,marginBottom:10,padding:"0 14px",border:"1px solid #cfccc0",borderRadius:8,background:"#fff",color:"#173f35",fontWeight:700,cursor:"pointer"}}>‹ 돌아가기</button>
           <article aria-label="기록 상세" style={{background:"#fff",border:"1px solid #ddd",borderRadius:10,overflow:"hidden"}}>
             <div style={{padding:"14px 14px 0",fontSize:12,color:"#5a6158"}}>{fmtRecordDay(recordDay(detail))}</div>
             <React.Fragment key={detail.id}>{noteRow(detail,{defaultExpanded:true,selectMode:false,snippet:null})}</React.Fragment>
@@ -573,7 +575,7 @@ function App({user}) {
         </div>}
         {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} selectMode={selecting} onSelectMode={toggleSelecting}/>}
         {tab==="tag"    &&<TagView  entries={liveEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone} onToggleFollow={toggleFollow} selectMode={selecting} onSelectMode={toggleSelecting}/>}
-        {tab==="actions"&&<ActionList entries={liveEntries} cats={cats} view={actionView} onView={setActionView} sortBy={actionSort} onSort={setActionSort} priority={actionPriority} onPriority={setActionPriority} onToggleEntry={toggleDone} onToggleFollow={toggleFollow} onOpen={openEdit}/>}
+        {tab==="actions"&&<ActionList entries={liveEntries} cats={cats} view={actionView} onView={setActionView} sortBy={actionSort} onSort={setActionSort} priority={actionPriority} onPriority={setActionPriority} onToggleEntry={toggleDone} onToggleFollow={toggleFollow} onOpen={openDetail}/>}
         {tab==="contact"&&<ContactTab contacts={liveContacts} onSave={saveContacts} onForceSave={forceSaveContacts}/>}
       </div>
 
