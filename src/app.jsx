@@ -9,6 +9,8 @@ function App({user}) {
   const [search,     setSearch]     = useState("");
   const [statusFilter,setStatusFilter]=useState("all");
   const [sortBy,     setSortBy]     = useState("date_desc");
+  const [actionSort, setActionSort] = useState("priority");
+  const [actionPriority,setActionPriority]=useState("all");
   const [modal,      setModal]      = useState(null);
   const [showSidebar,setShowSidebar]= useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -490,6 +492,7 @@ function App({user}) {
           {!query&&catFilter!=="all" && <button onClick={()=>setCatFilter("all")} style={{fontSize:11,color:"#999",background:"none",border:"none",cursor:"pointer",padding:"2px 6px"}}>✕ 전체보기</button>}
         </>}
         {tab==="date"    && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>📅 날짜별</span>}
+        {tab==="actions" && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>☑ 남은 할 일</span>}
         {tab==="tag"     && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>🏷️ 태그별</span>}
         {tab==="contact" && <span style={{fontSize:13,fontWeight:700,color:"#1a1a2e"}}>👤 담당자</span>}
       </div>
@@ -527,13 +530,7 @@ function App({user}) {
         })}</div>)}
         {tab==="date"   &&<DateView onDateChange={setCalendarDate} key={calendarVisit} entries={statusEntries} statusLabel={statusLabel} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
         {tab==="tag"    &&<TagView  entries={statusEntries} cats={cats} selected={selected} onSelect={toggleSelect} onEdit={openEdit} onDelete={deleteEntry} onToggle={toggleDone}/>}
-        {tab==="actions"&&<section aria-label="남은 할 일"><h3>남은 할 일</h3>
-          {liveEntries.every(e=>(!isTask(e)||e.done)&&!(e.followUps||[]).some(a=>!a.done&&a.text.trim()))&&<Empty text="남은 할 일이 없습니다."/>}
-          {liveEntries.flatMap(e=>[...(isTask(e)&&!e.done?[{id:null,text:e.title}]:[]),...(e.followUps||[]).filter(a=>!a.done&&a.text.trim())].map(a=><div key={JSON.stringify([e.id,a.id])} style={{display:"flex",gap:10,padding:12,background:"#fff",borderBottom:"1px solid #ddd"}}>
-            <input type="checkbox" aria-label={a.text+" 완료"} onChange={()=>a.id?toggleFollow(e.id,a.id):toggleDone(e.id)}/>
-            <button onClick={()=>openEdit(e)} style={{background:"none",border:0,textAlign:"left",cursor:"pointer",overflowWrap:"anywhere"}}>{a.text}<small style={{display:"block",color:"#666"}}>{e.date} {a.id&&e.title} {(a.id?a.deadline:e.deadline)&&" · 마감 "+(a.id?a.deadline:e.deadline)}</small></button>
-          </div>))}
-        </section>}
+        {tab==="actions"&&<ActionList entries={liveEntries} cats={cats} sortBy={actionSort} onSort={setActionSort} priority={actionPriority} onPriority={setActionPriority} onToggleEntry={toggleDone} onToggleFollow={toggleFollow} onOpen={openEdit}/>}
         {tab==="contact"&&<ContactTab contacts={liveContacts} onSave={saveContacts} onForceSave={forceSaveContacts}/>}
       </div>
 

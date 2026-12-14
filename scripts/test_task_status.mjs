@@ -28,8 +28,9 @@ DEFAULT_CATS:[{id:'task',label:'할 일',color:'#123456'},{id:'meeting',label:'�
 pad:n=>String(n).padStart(2,'0'),todayStr:()=>'2026-12-14',
 isLiveRecord:e=>!e.deletedAt,isTask:e=>e.kind!=='memo',navigator:{onLine:true},NAV_TABS:[],colorToBg:c=>c+'18',fmtTs:String,
 };
-const helpers=extractFunctions(html,['recordDay','fmtRecordDay','readEntryDraft','titleFromBody','entryTitle','listEntryDrafts','normalizeSearchText','searchTerms','findSpaced','matchRecord']);
-for(const name of ['DraftShelf','Card','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
+const helpers=extractFunctions(html,['recordDay','fmtRecordDay','readEntryDraft','titleFromBody','entryTitle','listEntryDrafts','normalizeSearchText','searchTerms','findSpaced','matchRecord','pendingActions','sortActions','ActionList']);
+context.PRIS=[{id:'high',label:'긴급'},{id:'mid',label:'보통'},{id:'low',label:'낮음'}];context.getDday=()=>null;
+for(const name of ['CatBadge','PriBadge','DraftShelf','Card','Empty','DateView','TagView','PasteTab','ContactTab','EntryModal','CatManageModal','PasswordModal','LockScreen'])context[name]=function(){};
 runInNewContext(transform(helpers+'\n'+selectionBar+'\n'+app,{presets:['react']}).code+'\nthis.renderApp=App;this.renderBar=SelectionBar;',context);
 function render(){cursor=0;return context.renderApp({user:{id:'test',email:'test@example.com'}});}
 function nodes(tree){return tree&&typeof tree==='object'?[tree,...(tree.children||[]).flat(Infinity).flatMap(nodes)]:[];}
@@ -101,11 +102,30 @@ nodes(render()).find(n=>n.type===context.DateView).props.onDateChange("2026-12-1
 nodes(render()).find(n=>n.children.includes("+ 추가")).props.onClick();
 assert.equal(nodes(render()).find(n=>n.type===context.EntryModal).props.initial.date,"2026-12-11");
 context.NAV_TABS=[{id:"actions",label:"할 일"}];
-context.seedEntries[3].followUps=[{id:"f",text:"견적 요청",done:false}];
+context.seedEntries[0].priority="high";
+context.seedEntries[3].followUps=[{id:"f",text:"견적 요청",done:false,deadline:"2026-12-20"}];
 state=[];tree=render();
 nodes(tree).find(n=>n.type==="button"&&nodes(n).some(x=>x.children.includes("할 일"))).props.onClick();
-nodes(render()).find(n=>n.props["aria-label"]==="견적 요청 완료").props.onChange();
-assert.ok(!nodes(render()).some(n=>n.props["aria-label"]==="견적 요청 완료"));
+// 할 일 화면: 실제 목록 컴포넌트를 그려서 확인
+const actionNode=()=>nodes(render()).find(n=>n.type===context.ActionList);
+const actionTexts=()=>nodes(context.ActionList(actionNode().props)).filter(n=>n.props.type==="checkbox").map(n=>n.props["aria-label"]);
+assert.ok(nodes(render()).some(n=>n.children?.includes?.("☑ 남은 할 일")));
+// 기본은 중요도순: 긴급(미완료 업무) → 보통(후속 조치)
+assert.equal(actionTexts().join("|"),"미완료 업무 완료|견적 요청 완료");
+// 중요도 필터: 보통만
+actionNode().props.onPriority("mid");assert.equal(actionTexts().join("|"),"견적 요청 완료");
+actionNode().props.onPriority("low");assert.equal(actionTexts().length,0);
+actionNode().props.onPriority("all");
+// 최신순: 기록일 12-14(수첩 기록의 후속 조치) → 12-01
+actionNode().props.onSort("recent");assert.equal(actionTexts().join("|"),"견적 요청 완료|미완료 업무 완료");
+actionNode().props.onSort("oldest");assert.equal(actionTexts().join("|"),"미완료 업무 완료|견적 요청 완료");
+// 마감임박순: 마감일 있는 후속 조치가 먼저
+actionNode().props.onSort("deadline");assert.equal(actionTexts().join("|"),"견적 요청 완료|미완료 업무 완료");
+// 후속 조치는 원래 기록 제목을 함께 보여준다
+assert.ok(nodes(context.ActionList(actionNode().props)).some(n=>n.children?.includes?.("↳ 수첩 기록")));
+// 체크하면 완료되어 목록에서 빠진다
+nodes(context.ActionList(actionNode().props)).find(n=>n.props["aria-label"]==="견적 요청 완료").props.onChange();
+assert.equal(actionTexts().join("|"),"미완료 업무 완료");
 assert.equal(state[0].find(e=>e.id==="m").title,"수첩 기록");
 assert.equal(state[0].find(e=>e.id==="m").followUps[0].done,true);
-console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, bulk completion, spacing-insensitive multi-word search, excerpts and filter restoration passed.');
+console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, action priority filter and sorting, bulk completion, spacing-insensitive multi-word search, excerpts and filter restoration passed.');

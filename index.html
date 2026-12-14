@@ -1214,6 +1214,241 @@ function Card({
 }
 
 // ══════════════════════════════════════════════════════════
+//  남은 할 일 (할 일 기록 + 기록에 딸린 후속 조치)
+// ══════════════════════════════════════════════════════════
+function pendingActions(entries) {
+  return entries.flatMap(entry => {
+    const priority = ["high", "mid", "low"].includes(entry.priority) ? entry.priority : "mid";
+    const own = isTask(entry) && !entry.done ? [{
+      key: JSON.stringify([entry.id, null]),
+      entry,
+      followUp: null,
+      text: entry.title,
+      deadline: entry.deadline || "",
+      priority
+    }] : [];
+    const follows = (entry.followUps || []).filter(a => !a.done && (a.text || "").trim()).map(a => ({
+      key: JSON.stringify([entry.id, a.id]),
+      entry,
+      followUp: a,
+      text: a.text,
+      deadline: a.deadline || "",
+      priority
+    }));
+    return [...own, ...follows];
+  });
+}
+function sortActions(items, sortBy) {
+  const rank = {
+    high: 0,
+    mid: 1,
+    low: 2
+  };
+  const byDeadline = (a, b) => a.deadline && b.deadline ? a.deadline.localeCompare(b.deadline) : a.deadline ? -1 : b.deadline ? 1 : 0;
+  const byPriority = (a, b) => rank[a.priority] - rank[b.priority];
+  const byRecent = (a, b) => recordDay(b.entry).localeCompare(recordDay(a.entry)) || (b.entry.updatedAt || 0) - (a.entry.updatedAt || 0);
+  const order = {
+    priority: [byPriority, byDeadline, byRecent],
+    deadline: [byDeadline, byPriority, byRecent],
+    recent: [byRecent, byPriority],
+    oldest: [(a, b) => -byRecent(a, b), byPriority]
+  }[sortBy] || [byPriority, byDeadline, byRecent];
+  return [...items].sort((a, b) => {
+    for (const compare of order) {
+      const r = compare(a, b);
+      if (r) return r;
+    }
+    return 0;
+  });
+}
+function ActionList({
+  entries,
+  cats,
+  sortBy,
+  onSort,
+  priority,
+  onPriority,
+  onToggleEntry,
+  onToggleFollow,
+  onOpen
+}) {
+  const all = pendingActions(entries);
+  const counts = {
+    all: all.length
+  };
+  PRIS.forEach(p => {
+    counts[p.id] = all.filter(item => item.priority === p.id).length;
+  });
+  const items = sortActions(all.filter(item => priority === "all" || item.priority === priority), sortBy);
+  const priLabel = PRIS.find(p => p.id === priority)?.label;
+  return /*#__PURE__*/React.createElement("section", {
+    "aria-label": "\uB0A8\uC740 \uD560 \uC77C"
+  }, /*#__PURE__*/React.createElement("div", {
+    role: "group",
+    "aria-label": "\uC911\uC694\uB3C4 \uD544\uD130",
+    style: {
+      display: "flex",
+      gap: 4,
+      marginBottom: 8,
+      padding: 5,
+      background: "#e6e6e1",
+      borderRadius: 8
+    }
+  }, [["all", "전체"], ...PRIS.map(p => [p.id, p.label])].map(([value, label]) => /*#__PURE__*/React.createElement("button", {
+    key: value,
+    "aria-pressed": priority === value,
+    onClick: () => onPriority(value),
+    style: {
+      flex: 1,
+      minWidth: 0,
+      padding: "10px 2px",
+      border: "none",
+      borderRadius: 6,
+      background: priority === value ? "#fff" : "transparent",
+      color: priority === value ? PRIS.find(p => p.id === value)?.color || "#1a1a2e" : "#555",
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, label, " (", counts[value], ")"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+      marginBottom: 10
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    role: "status",
+    style: {
+      fontSize: 12,
+      color: "#555"
+    }
+  }, "\uB0A8\uC740 \uD560 \uC77C ", items.length, "\uAC74"), /*#__PURE__*/React.createElement("select", {
+    "aria-label": "\uD560 \uC77C \uC815\uB82C",
+    value: sortBy,
+    onChange: e => onSort(e.target.value),
+    style: {
+      padding: "6px 8px",
+      border: "1px solid #ddd",
+      borderRadius: 8,
+      fontSize: 12,
+      background: "#fff",
+      color: "#555"
+    }
+  }, [["priority", "중요도순"], ["deadline", "마감임박순"], ["recent", "최신순"], ["oldest", "오래된순"]].map(([value, label]) => /*#__PURE__*/React.createElement("option", {
+    key: value,
+    value: value
+  }, label)))), items.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    text: priority === "all" ? "남은 할 일이 없습니다." : `${priLabel} 할 일이 없습니다.`
+  }) : /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 8
+    }
+  }, items.map(item => {
+    const {
+      entry,
+      followUp
+    } = item;
+    const cat = cats.find(c => c.id === entry.category) || cats[0] || {
+      color: "#888"
+    };
+    const dday = getDday(item.deadline);
+    return /*#__PURE__*/React.createElement("div", {
+      key: item.key,
+      style: {
+        background: "#fff",
+        border: "1px solid #ddd",
+        borderLeft: "4px solid " + cat.color,
+        borderRadius: 10,
+        padding: "12px 14px",
+        display: "flex",
+        gap: 10,
+        alignItems: "flex-start"
+      }
+    }, /*#__PURE__*/React.createElement("input", {
+      type: "checkbox",
+      "aria-label": item.text + " 완료",
+      checked: false,
+      onChange: () => followUp ? onToggleFollow(entry.id, followUp.id) : onToggleEntry(entry.id),
+      style: {
+        marginTop: 3,
+        flexShrink: 0,
+        width: 22,
+        height: 22,
+        accentColor: "#16854b",
+        cursor: "pointer"
+      }
+    }), /*#__PURE__*/React.createElement("div", {
+      style: {
+        flex: 1,
+        minWidth: 0
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 5,
+        flexWrap: "wrap",
+        marginBottom: 5
+      }
+    }, /*#__PURE__*/React.createElement(CatBadge, {
+      id: entry.category,
+      cats: cats
+    }), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        color: "#555",
+        fontWeight: 600
+      }
+    }, followUp ? "후속 조치" : "할 일"), /*#__PURE__*/React.createElement(PriBadge, {
+      id: item.priority
+    }), entry.date && /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 10,
+        color: "#999"
+      }
+    }, "📅 " + entry.date), item.deadline && dday && /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 10,
+        fontWeight: 700,
+        color: dday.color,
+        background: dday.color + "22",
+        padding: "2px 7px",
+        borderRadius: 8
+      }
+    }, "🗓 " + item.deadline + " (" + dday.label + ")")), /*#__PURE__*/React.createElement("button", {
+      type: "button",
+      onClick: () => onOpen(entry),
+      style: {
+        display: "block",
+        width: "100%",
+        padding: 0,
+        border: 0,
+        background: "transparent",
+        textAlign: "left",
+        cursor: "pointer",
+        fontFamily: "inherit",
+        fontSize: 15,
+        fontWeight: 700,
+        lineHeight: 1.5,
+        wordBreak: "break-word",
+        color: "#1a1a2e"
+      }
+    }, item.text), followUp && /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginTop: 4,
+        fontSize: 12,
+        color: "#777",
+        overflowWrap: "anywhere"
+      }
+    }, "↳ " + entry.title)));
+  })));
+}
+
+// ══════════════════════════════════════════════════════════
 //  선택 액션 바
 // ══════════════════════════════════════════════════════════
 function SelectionBar({
@@ -4673,6 +4908,8 @@ function App({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortBy, setSortBy] = useState("date_desc");
+  const [actionSort, setActionSort] = useState("priority");
+  const [actionPriority, setActionPriority] = useState("all");
   const [modal, setModal] = useState(null);
   const [showSidebar, setShowSidebar] = useState(false);
   const [showCatMgr, setShowCatMgr] = useState(false);
@@ -5639,7 +5876,13 @@ function App({
       fontWeight: 700,
       color: "#1a1a2e"
     }
-  }, "\uD83D\uDCC5 \uB0A0\uC9DC\uBCC4"), tab === "tag" && /*#__PURE__*/React.createElement("span", {
+  }, "\uD83D\uDCC5 \uB0A0\uC9DC\uBCC4"), tab === "actions" && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13,
+      fontWeight: 700,
+      color: "#1a1a2e"
+    }
+  }, "\u2611 \uB0A8\uC740 \uD560 \uC77C"), tab === "tag" && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: 13,
       fontWeight: 700,
@@ -5824,41 +6067,17 @@ function App({
     onEdit: openEdit,
     onDelete: deleteEntry,
     onToggle: toggleDone
-  }), tab === "actions" && /*#__PURE__*/React.createElement("section", {
-    "aria-label": "\uB0A8\uC740 \uD560 \uC77C"
-  }, /*#__PURE__*/React.createElement("h3", null, "\uB0A8\uC740 \uD560 \uC77C"), liveEntries.every(e => (!isTask(e) || e.done) && !(e.followUps || []).some(a => !a.done && a.text.trim())) && /*#__PURE__*/React.createElement(Empty, {
-    text: "\uB0A8\uC740 \uD560 \uC77C\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."
-  }), liveEntries.flatMap(e => [...(isTask(e) && !e.done ? [{
-    id: null,
-    text: e.title
-  }] : []), ...(e.followUps || []).filter(a => !a.done && a.text.trim())].map(a => /*#__PURE__*/React.createElement("div", {
-    key: JSON.stringify([e.id, a.id]),
-    style: {
-      display: "flex",
-      gap: 10,
-      padding: 12,
-      background: "#fff",
-      borderBottom: "1px solid #ddd"
-    }
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    "aria-label": a.text + " 완료",
-    onChange: () => a.id ? toggleFollow(e.id, a.id) : toggleDone(e.id)
-  }), /*#__PURE__*/React.createElement("button", {
-    onClick: () => openEdit(e),
-    style: {
-      background: "none",
-      border: 0,
-      textAlign: "left",
-      cursor: "pointer",
-      overflowWrap: "anywhere"
-    }
-  }, a.text, /*#__PURE__*/React.createElement("small", {
-    style: {
-      display: "block",
-      color: "#666"
-    }
-  }, e.date, " ", a.id && e.title, " ", (a.id ? a.deadline : e.deadline) && " · 마감 " + (a.id ? a.deadline : e.deadline))))))), tab === "contact" && /*#__PURE__*/React.createElement(ContactTab, {
+  }), tab === "actions" && /*#__PURE__*/React.createElement(ActionList, {
+    entries: liveEntries,
+    cats: cats,
+    sortBy: actionSort,
+    onSort: setActionSort,
+    priority: actionPriority,
+    onPriority: setActionPriority,
+    onToggleEntry: toggleDone,
+    onToggleFollow: toggleFollow,
+    onOpen: openEdit
+  }), tab === "contact" && /*#__PURE__*/React.createElement(ContactTab, {
     contacts: liveContacts,
     onSave: saveContacts,
     onForceSave: forceSaveContacts
