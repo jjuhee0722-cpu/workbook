@@ -162,11 +162,12 @@ function ActionList({entries,cats,view="pending",onView,sortBy,onSort,priority,o
 // ══════════════════════════════════════════════════════════
 //  선택 액션 바
 // ══════════════════════════════════════════════════════════
-function SelectionBar({selected,entries,cats,onClear,onMarkDone,onMarkUndone,onDelete,barRef}) {
+function SelectionBar({selected,entries,cats,onClear,onMarkDone,onMarkUndone,onDelete,onSetKind,barRef}) {
   const selEntries  = entries.filter(e=>selected.has(e.id));
   const tasks       = selEntries.filter(isTask);
   const doneCount   = tasks.filter(e=>e.done).length;
   const undoneCount = tasks.length - doneCount;
+  const memoCount   = selEntries.length - tasks.length;
   const catCounts   = {};
   selEntries.forEach(e=>{ catCounts[e.category]=(catCounts[e.category]||0)+1; });
   const catSummary  = Object.entries(catCounts).map(([id,cnt])=>{ const c=cats.find(x=>x.id===id)||{icon:"◆",label:id,color:"#888"}; return {c,cnt}; });
@@ -196,6 +197,8 @@ function SelectionBar({selected,entries,cats,onClear,onMarkDone,onMarkUndone,onD
       <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
         {tasks.length>0&&<button disabled={!undoneCount} onClick={onMarkDone} style={{padding:"8px 12px",border:"none",borderRadius:7,background:undoneCount?"#16854b":"#59625e",color:"#fff",fontSize:12,fontWeight:700,cursor:undoneCount?"pointer":"default"}}>{undoneCount?`✓ 선택한 업무 완료 (${undoneCount})`:"✓ 이미 완료됨"}</button>}
         {doneCount>0&&<button onClick={onMarkUndone} style={{padding:"8px 12px",border:"none",borderRadius:7,background:"#e67e22",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>↩ 미완료로 되돌리기 ({doneCount})</button>}
+        {onSetKind&&tasks.length>0&&<button onClick={()=>{if(window.confirm(`선택한 할 일 ${tasks.length}개를 메모로 바꿀까요?\n내용·완료 여부·마감기한은 그대로 남고, 할 일 탭에서는 빠집니다.`))onSetKind("memo");}} style={{padding:"8px 12px",border:"none",borderRadius:7,background:"#2c6e9b",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>📝 메모로 바꾸기 ({tasks.length})</button>}
+        {onSetKind&&memoCount>0&&<button onClick={()=>onSetKind("task")} style={{padding:"8px 12px",border:"none",borderRadius:7,background:"#6c5ce7",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>☑ 할 일로 바꾸기 ({memoCount})</button>}
         <button onClick={()=>{if(window.confirm(selected.size+"개를 삭제하시겠습니까?"))onDelete();}} style={{padding:"6px 12px",border:"none",borderRadius:7,background:"#c0392b",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>🗑 삭제({selected.size})</button>
         <button onClick={onClear} style={{padding:"6px 10px",border:"1px solid rgba(255,255,255,0.3)",borderRadius:7,background:"transparent",color:"#ccc",fontSize:12,cursor:"pointer"}}>선택 해제</button>
       </div>

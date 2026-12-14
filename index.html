@@ -1500,12 +1500,14 @@ function SelectionBar({
   onMarkDone,
   onMarkUndone,
   onDelete,
+  onSetKind,
   barRef
 }) {
   const selEntries = entries.filter(e => selected.has(e.id));
   const tasks = selEntries.filter(isTask);
   const doneCount = tasks.filter(e => e.done).length;
   const undoneCount = tasks.length - doneCount;
+  const memoCount = selEntries.length - tasks.length;
   const catCounts = {};
   selEntries.forEach(e => {
     catCounts[e.category] = (catCounts[e.category] || 0) + 1;
@@ -1611,7 +1613,33 @@ function SelectionBar({
       fontWeight: 700,
       cursor: "pointer"
     }
-  }, "\u21A9 \uBBF8\uC644\uB8CC\uB85C \uB418\uB3CC\uB9AC\uAE30 (", doneCount, ")"), /*#__PURE__*/React.createElement("button", {
+  }, "\u21A9 \uBBF8\uC644\uB8CC\uB85C \uB418\uB3CC\uB9AC\uAE30 (", doneCount, ")"), onSetKind && tasks.length > 0 && /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      if (window.confirm(`선택한 할 일 ${tasks.length}개를 메모로 바꿀까요?\n내용·완료 여부·마감기한은 그대로 남고, 할 일 탭에서는 빠집니다.`)) onSetKind("memo");
+    },
+    style: {
+      padding: "8px 12px",
+      border: "none",
+      borderRadius: 7,
+      background: "#2c6e9b",
+      color: "#fff",
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, "\uD83D\uDCDD \uBA54\uBAA8\uB85C \uBC14\uAFB8\uAE30 (", tasks.length, ")"), onSetKind && memoCount > 0 && /*#__PURE__*/React.createElement("button", {
+    onClick: () => onSetKind("task"),
+    style: {
+      padding: "8px 12px",
+      border: "none",
+      borderRadius: 7,
+      background: "#6c5ce7",
+      color: "#fff",
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, "\u2611 \uD560 \uC77C\uB85C \uBC14\uAFB8\uAE30 (", memoCount, ")"), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
       if (window.confirm(selected.size + "개를 삭제하시겠습니까?")) onDelete();
     },
@@ -5304,6 +5332,16 @@ function App({
     } : e));
     setSelected(new Set());
   }
+  function setSelectedKind(kind) {
+    markDirty();
+    const now = Date.now();
+    setEntries(p => p.map(e => selected.has(e.id) && isTask(e) !== (kind === "task") ? {
+      ...e,
+      kind,
+      updatedAt: now
+    } : e));
+    setSelected(new Set());
+  }
   function deleteSelected() {
     markDirty();
     const now = Date.now();
@@ -5656,7 +5694,8 @@ function App({
     onClear: () => setSelected(new Set()),
     onMarkDone: () => markDone(true),
     onMarkUndone: () => markDone(false),
-    onDelete: deleteSelected
+    onDelete: deleteSelected,
+    onSetKind: setSelectedKind
   }), showSidebar && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
@@ -6039,12 +6078,33 @@ function App({
       marginBottom: 10
     }
   }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("span", {
     role: "status",
     style: {
       fontSize: 12,
       color: "#555"
     }
-  }, query ? `검색 결과 ${filtered.length}건` : `기록 ${filtered.length}건`), /*#__PURE__*/React.createElement("select", {
+  }, query ? `검색 결과 ${filtered.length}건` : `기록 ${filtered.length}건`), filtered.length > 0 && (() => {
+    const all = filtered.every(e => selected.has(e.id));
+    return /*#__PURE__*/React.createElement("button", {
+      onClick: () => setSelected(all ? new Set() : new Set(filtered.map(e => e.id))),
+      style: {
+        padding: "5px 9px",
+        border: "1px solid #ccc",
+        borderRadius: 7,
+        background: "#fff",
+        color: "#555",
+        fontSize: 11,
+        fontWeight: 700,
+        cursor: "pointer"
+      }
+    }, all ? "선택 해제" : "보이는 기록 모두 선택");
+  })()), /*#__PURE__*/React.createElement("select", {
     "aria-label": "\uAE30\uB85D \uC815\uB82C",
     value: sortBy,
     onChange: e => setSortBy(e.target.value),

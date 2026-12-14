@@ -246,6 +246,7 @@ function App({user}) {
   // ── 선택 ─────────────────────────────────────────────
   function toggleSelect(id){setSelected(s=>{const n=new Set(s);n.has(id)?n.delete(id):n.add(id);return n;});}
   function markDone(val){markDirty();setEntries(p=>p.map(e=>selected.has(e.id)&&isTask(e)?{...e,done:val,updatedAt:Date.now()}:e));setSelected(new Set());}
+  function setSelectedKind(kind){markDirty();const now=Date.now();setEntries(p=>p.map(e=>selected.has(e.id)&&isTask(e)!==(kind==="task")?{...e,kind,updatedAt:now}:e));setSelected(new Set());}
   function deleteSelected(){markDirty();const now=Date.now();setEntries(p=>p.map(e=>selected.has(e.id)?{...e,deletedAt:now,updatedAt:now}:e));setSelected(new Set());}
 
   // ── Supabase 수동 동기화 ─────────────────────────────
@@ -452,6 +453,7 @@ function App({user}) {
           onMarkDone={()=>markDone(true)}
           onMarkUndone={()=>markDone(false)}
           onDelete={deleteSelected}
+          onSetKind={setSelectedKind}
         />
       )}
 
@@ -514,7 +516,10 @@ function App({user}) {
           {statusOptions.map(([value,label])=><button key={value} aria-pressed={statusFilter===value} onClick={()=>changeStatusFilter(value)} style={{flex:1,minWidth:0,padding:"10px 2px",border:"none",borderRadius:6,background:statusFilter===value?"#fff":"transparent",color:statusFilter===value?"#1a1a2e":"#555",fontSize:12,fontWeight:700,cursor:"pointer"}}>{label} ({statusCounts[value]})</button>)}
         </div>}
         {tab==="list"&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginBottom:10}}>
-          <span role="status" style={{fontSize:12,color:"#555"}}>{query?`검색 결과 ${filtered.length}건`:`기록 ${filtered.length}건`}</span>
+          <span style={{display:"flex",alignItems:"center",gap:8}}>
+            <span role="status" style={{fontSize:12,color:"#555"}}>{query?`검색 결과 ${filtered.length}건`:`기록 ${filtered.length}건`}</span>
+            {filtered.length>0&&(()=>{const all=filtered.every(e=>selected.has(e.id));return <button onClick={()=>setSelected(all?new Set():new Set(filtered.map(e=>e.id)))} style={{padding:"5px 9px",border:"1px solid #ccc",borderRadius:7,background:"#fff",color:"#555",fontSize:11,fontWeight:700,cursor:"pointer"}}>{all?"선택 해제":"보이는 기록 모두 선택"}</button>;})()}
+          </span>
           <select aria-label="기록 정렬" value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{padding:"6px 8px",border:"1px solid #ddd",borderRadius:8,fontSize:12,background:"#fff",color:"#555"}}>
             <option value="date_desc">최신순</option>
             <option value="date_asc">오래된순</option>

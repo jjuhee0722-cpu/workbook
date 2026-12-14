@@ -147,4 +147,29 @@ actionNode().props.onView("pending");
 nodes(render()).find(n=>n.type==='button'&&n.children.includes('☰')).props.onClick();
 nodes(render()).find(n=>n.type==='button'&&n.children.includes('✓ 완료한 할 일 보기')).props.onClick();
 assert.equal(actionNode().props.view,"done");
+// 기록 화면: 보이는 기록 모두 선택 → 메모로 바꾸기 (다른 필드는 보존, updatedAt 갱신)
+context.NAV_TABS=[{id:'list',label:'기록'},{id:'actions',label:'할 일'}];
+nodes(nodes(render()).find(n=>n.type==='nav')).find(n=>n.type==='button'&&nodes(n).some(c=>c.children.includes('기록'))).props.onClick();
+setQuery('');filter(render(),'전체');tree=render();
+const before=JSON.parse(JSON.stringify(state[0]));
+nodes(tree).find(n=>n.type==='button'&&n.children.includes('보이는 기록 모두 선택')).props.onClick();tree=render();
+assert.equal(cards(tree).length,cards(tree).filter(c=>c.props.selected).length);
+assert.ok(nodes(render()).some(n=>n.type==='button'&&n.children.includes('선택 해제')));
+let confirmText='';context.window={confirm:t=>{confirmText=t;return true;}};
+const toMemo=nodes(bar(render())).find(n=>n.type==='button'&&n.children.join('').startsWith('📝 메모로 바꾸기'));
+assert.ok(toMemo);toMemo.props.onClick();assert.match(confirmText,/메모로 바꿀까요/);
+tree=render();
+for(const e of state[0]){const old=before.find(x=>x.id===e.id);
+  if(old.deletedAt){assert.deepEqual(e,old);continue;}
+  assert.equal(e.kind,'memo');
+  if(old.kind==='memo'){assert.equal(e.updatedAt,old.updatedAt);continue;}
+  assert.ok(e.updatedAt>old.updatedAt);
+  const {kind:_k,updatedAt:_u,...rest}=e,{kind:_k2,updatedAt:_u2,...oldRest}=old;assert.equal(JSON.stringify(rest),JSON.stringify(oldRest));}
+assert.ok(!nodes(tree).some(n=>n.type?.name==='SelectionBar'));
+assert.ok(nodes(tree).some(n=>n.children.join?.('')==='남은 할 일 1건'));
+// 되돌리기: 할 일로 바꾸기
+cards(tree)[0].props.onSelect(cards(tree)[0].props.entry.id);
+nodes(bar(render())).find(n=>n.type==='button'&&n.children.join('').startsWith('☑ 할 일로 바꾸기')).props.onClick();
+assert.equal(state[0].filter(e=>!e.deletedAt&&e.kind==='task').length,1);
+console.log('OK: bulk select and memo/task conversion passed.');
 console.log('OK: record filters, date grouping, draft shelf, calendar-date add, follow-up actions, action priority filter, sorting and done view, type-only record filters, bulk completion, spacing-insensitive multi-word search, excerpts and filter restoration passed.');
