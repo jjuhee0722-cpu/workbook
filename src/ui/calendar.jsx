@@ -1,6 +1,6 @@
-function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle,onToggleFollow,selectMode=false,onSelectMode,initialDate}) {
-  const [month,setMonth]=useState(()=>(initialDate||todayStr()).slice(0,7));
-  const [selectedDate,setDay]=useState(initialDate||todayStr());
+function DateView({onDateChange,entries,cats,onEdit,selected,onSelect,onDelete,onToggle,onToggleFollow,selectMode=false,onSelectMode}) {
+  const [month,setMonth]=useState(()=>todayStr().slice(0,7));
+  const [selectedDate,setDay]=useState(todayStr());
   function setSelectedDate(value){setDay(value);onDateChange?.(value);}
   const [showDetails,setShowDetails]=useState(true);
   const [year,monthNumber]=month.split("-").map(Number);

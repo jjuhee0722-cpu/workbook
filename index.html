@@ -3800,11 +3800,10 @@ function DateView({
   onToggle,
   onToggleFollow,
   selectMode = false,
-  onSelectMode,
-  initialDate
+  onSelectMode
 }) {
-  const [month, setMonth] = useState(() => (initialDate || todayStr()).slice(0, 7));
-  const [selectedDate, setDay] = useState(initialDate || todayStr());
+  const [month, setMonth] = useState(() => todayStr().slice(0, 7));
+  const [selectedDate, setDay] = useState(todayStr());
   function setSelectedDate(value) {
     setDay(value);
     onDateChange?.(value);
@@ -5283,15 +5282,22 @@ function WeekStrip({
 }
 function MiniMonth({
   entries,
-  onPick
+  cats,
+  selectedDate,
+  onSelectDate,
+  onOpen
 }) {
   const today = todayStr();
-  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [month, setMonth] = useState(() => (selectedDate || today).slice(0, 7));
   const [year, number] = month.split("-").map(Number);
   const first = new Date(year, number - 1, 1).getDay();
   const total = new Date(year, number, 0).getDate();
-  const used = new Set(entries.map(e => e.date));
-  const move = delta => setMonth(dayString(new Date(year, number - 1 + delta, 1)).slice(0, 7));
+  const used = new Set(entries.map(recordDay));
+  const picked = selectedDate ? entries.filter(e => recordDay(e) === selectedDate).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)) : [];
+  const move = delta => {
+    setMonth(dayString(new Date(year, number - 1 + delta, 1)).slice(0, 7));
+    onSelectDate("");
+  };
   const arrow = {
     width: 32,
     height: 32,
@@ -5352,24 +5358,103 @@ function MiniMonth({
     return /*#__PURE__*/React.createElement("button", {
       key: date,
       "aria-label": date + " 기록 보기",
-      onClick: () => onPick(date),
+      "aria-pressed": date === selectedDate,
+      onClick: () => onSelectDate(date === selectedDate ? "" : date),
       style: {
-        border: 0,
+        border: date === selectedDate ? "2px solid #173f35" : "2px solid transparent",
         borderRadius: 7,
-        padding: "6px 0",
+        padding: "4px 0",
         cursor: "pointer",
         fontSize: 12,
         background: date === today ? "#f2c14e" : used.has(date) ? "#dcefea" : "transparent",
         fontWeight: date === today ? 800 : 400
       }
     }, i + 1);
-  })), /*#__PURE__*/React.createElement("div", {
+  })), !selectedDate ? /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: 11,
       color: "#5a6158",
       marginTop: 8
     }
-  }, "\uC0C9\uCE60\uB41C \uB0A0\uC740 \uAE30\uB85D\uC774 \uC788\uB294 \uB0A0"));
+  }, "\uC0C9\uCE60\uB41C \uB0A0\uC740 \uAE30\uB85D\uC774 \uC788\uB294 \uB0A0 \xB7 \uB204\uB974\uBA74 \uC544\uB798\uC5D0 \uD45C\uC2DC") : /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 12,
+      borderTop: "1px solid #eeece5",
+      paddingTop: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      fontWeight: 700,
+      marginBottom: 6
+    }
+  }, fmtRecordDay(selectedDate) + " · " + picked.length + "건"), picked.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: "#5a6158"
+    }
+  }, "\uC791\uC131\uD55C \uAE30\uB85D\uC774 \uC5C6\uC2B5\uB2C8\uB2E4."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 6,
+      maxHeight: 260,
+      overflowY: "auto"
+    }
+  }, picked.map(e => {
+    const cat = cats.find(c => c.id === e.category);
+    return /*#__PURE__*/React.createElement("button", {
+      key: e.id,
+      type: "button",
+      onClick: () => onOpen(e),
+      style: {
+        display: "block",
+        width: "100%",
+        flexShrink: 0,
+        textAlign: "left",
+        border: "1px solid #e8e6dd",
+        borderRadius: 8,
+        background: "#fff",
+        padding: "7px 9px",
+        cursor: "pointer",
+        fontFamily: "inherit"
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 5,
+        fontSize: 11,
+        color: "#5a6158"
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      "aria-hidden": "true",
+      style: {
+        width: 8,
+        height: 8,
+        borderRadius: 2,
+        background: cat?.color || "#888",
+        flexShrink: 0
+      }
+    }), cat?.label), /*#__PURE__*/React.createElement("span", {
+      style: {
+        display: "block",
+        fontSize: 13,
+        fontWeight: 700,
+        color: "#173f35",
+        overflowWrap: "anywhere"
+      }
+    }, e.title), /*#__PURE__*/React.createElement("span", {
+      style: {
+        display: "block",
+        fontSize: 12,
+        color: "#777",
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis"
+      }
+    }, notePreview(e)));
+  }))));
 }
 function SideNav({
   tab,
@@ -5536,7 +5621,8 @@ function App({
   const [actionPriority, setActionPriority] = useState("all");
   const [actionView, setActionView] = useState("pending"); // pending|done
   const [selectMode, setSelectMode] = useState(false);
-  const [calendarStart, setCalendarStart] = useState(""); // 작은 달력에서 고른 날짜
+  const [miniDate, setMiniDate] = useState(""); // 작은 달력에서 고른 날짜
+  const [detailId, setDetailId] = useState(null); // 홈에서 연 상세 화면의 기록
   const [openId, setOpenId] = useState(null); // 검색 결과에서 연 기록
   const [findYear, setFindYear] = useState("");
   const [findMonth, setFindMonth] = useState("");
@@ -6129,20 +6215,21 @@ function App({
     } else setSelectMode(true);
   }
   const selBarRef = useRef(null);
-  const home = tab === "list" && !query && catFilter === "all";
+  const detail = tab === "list" && detailId ? liveEntries.find(e => e.id === detailId) || null : null;
+  const home = tab === "list" && !query && catFilter === "all" && !detail;
   const opened = query ? filtered.find(e => e.id === openId) || (wide ? filtered[0] : null) : null;
   const years = [...new Set(liveEntries.map(e => recordDay(e).slice(0, 4)).filter(Boolean))].sort().reverse();
   function showTab(id) {
     setSelected(new Set());
     setSelectMode(false);
-    setCalendarStart("");
+    setDetailId(null);
     setTab(id);
   }
-  function showCalendar(date = "") {
+  function showCalendar() {
     setSelected(new Set());
     setSelectMode(false);
-    setCalendarStart(date);
-    setCalendarDate(date);
+    setDetailId(null);
+    setCalendarDate("");
     setCalendarVisit(v => v + 1);
     setTab("date");
   }
@@ -6151,7 +6238,14 @@ function App({
     setCatFilter(id);
     setSelected(new Set());
     setSelectMode(false);
+    setDetailId(null);
     setTab("list");
+  }
+  function openDetail(entry) {
+    setSelected(new Set());
+    setSelectMode(false);
+    setDetailId(entry.id);
+    window.scrollTo?.(0, 0);
   }
   function openMeeting() {
     setModal({
@@ -6391,6 +6485,7 @@ function App({
   }, ...cats].map(cat => /*#__PURE__*/React.createElement("button", {
     key: cat.id,
     onClick: () => {
+      setDetailId(null);
       setSearch("");
       setCatFilter(cat.id);
       setSelected(new Set());
@@ -6554,7 +6649,7 @@ function App({
       fontWeight: 700,
       color: "#173f35"
     }
-  }, query ? "전체 기록 검색" : cats.find(c => c.id === catFilter)?.label || "전체 기록"), !query && catFilter !== "all" && /*#__PURE__*/React.createElement("button", {
+  }, detail ? "기록 상세" : query ? "전체 기록 검색" : cats.find(c => c.id === catFilter)?.label || "전체 기록"), !detail && !query && catFilter !== "all" && /*#__PURE__*/React.createElement("button", {
     onClick: () => setCatFilter("all"),
     style: {
       fontSize: 11,
@@ -6617,7 +6712,7 @@ function App({
       color: "inherit",
       cursor: "pointer"
     }
-  }, "\uC0C1\uD0DC \uD655\uC778")), tab === "list" && /*#__PURE__*/React.createElement("div", {
+  }, "\uC0C1\uD0DC \uD655\uC778")), tab === "list" && !detail && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "relative",
       marginBottom: 12
@@ -6656,14 +6751,14 @@ function App({
       background: "#fff",
       boxSizing: "border-box"
     }
-  })), tab === "list" && !query && /*#__PURE__*/React.createElement(DraftShelf, {
+  })), tab === "list" && !detail && !query && /*#__PURE__*/React.createElement(DraftShelf, {
     drafts: drafts,
     onOpen: openDraft
   }), home && /*#__PURE__*/React.createElement(WeekStrip, {
     entries: liveEntries,
     cats: cats,
     wide: wide,
-    onOpen: openEdit
+    onOpen: openDetail
   }), home && !wide && /*#__PURE__*/React.createElement("button", {
     onClick: openMeeting,
     style: {
@@ -6714,7 +6809,7 @@ function App({
       gap: 16,
       alignItems: "flex-start"
     }
-  }, tab === "list" && !(query && !wide && opened) && /*#__PURE__*/React.createElement("div", {
+  }, tab === "list" && !detail && !(query && !wide && opened) && /*#__PURE__*/React.createElement("div", {
     style: {
       flex: "1 1 0",
       minWidth: 0
@@ -6845,9 +6940,49 @@ function App({
     }
   }, /*#__PURE__*/React.createElement(MiniMonth, {
     entries: liveEntries,
-    onPick: showCalendar
-  }))), tab === "date" && /*#__PURE__*/React.createElement(DateView, {
-    initialDate: calendarStart,
+    cats: cats,
+    selectedDate: miniDate,
+    onSelectDate: setMiniDate,
+    onOpen: openDetail
+  }))), detail && /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: 860,
+      margin: "0 auto"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setDetailId(null),
+    style: {
+      minHeight: 40,
+      marginBottom: 10,
+      padding: "0 14px",
+      border: "1px solid #cfccc0",
+      borderRadius: 8,
+      background: "#fff",
+      color: "#173f35",
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, "\u2039 \uB3CC\uC544\uAC00\uAE30"), /*#__PURE__*/React.createElement("article", {
+    "aria-label": "\uAE30\uB85D \uC0C1\uC138",
+    style: {
+      background: "#fff",
+      border: "1px solid #ddd",
+      borderRadius: 10,
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "14px 14px 0",
+      fontSize: 12,
+      color: "#5a6158"
+    }
+  }, fmtRecordDay(recordDay(detail))), /*#__PURE__*/React.createElement(React.Fragment, {
+    key: detail.id
+  }, noteRow(detail, {
+    defaultExpanded: true,
+    selectMode: false,
+    snippet: null
+  })))), tab === "date" && /*#__PURE__*/React.createElement(DateView, {
     onDateChange: setCalendarDate,
     key: calendarVisit,
     entries: liveEntries,

@@ -185,3 +185,16 @@ assert.equal(cards(render()).find(c=>c.props.defaultExpanded).props.entry.id,oth
 nodes(render()).find(n=>n.props['aria-label']==='검색 연도').props.onChange({target:{value:'1999'}});
 assert.equal(cards(render()).length,0);
 console.log('OK: split search view and search period filter passed.');
+
+// 홈 작은 달력: 날짜를 골라도 화면은 그대로, 기록을 누르면 상세 화면, 돌아오면 홈
+setQuery('');state=[];tree=render();
+const mini=()=>nodes(render()).find(n=>n.type===context.MiniMonth);
+mini().props.onSelectDate('2026-12-01');
+assert.equal(mini().props.selectedDate,'2026-12-01');
+assert.ok(!nodes(render()).some(n=>n.type===context.DateView));
+mini().props.onOpen(context.seedEntries[0]);
+shown=cards(render());assert.equal(shown.length,1);assert.equal(shown[0].props.defaultExpanded,true);
+assert.ok(!mini());
+nodes(render()).find(n=>n.type==='button'&&n.children.includes('‹ 돌아가기')).props.onClick();
+assert.equal(mini().props.selectedDate,'2026-12-01');
+console.log('OK: home mini calendar selection and detail screen passed.');

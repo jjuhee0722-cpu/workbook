@@ -65,14 +65,15 @@ function WeekStrip({entries,cats,wide,onOpen}) {
   </section>;
 }
 
-function MiniMonth({entries,onPick}) {
+function MiniMonth({entries,cats,selectedDate,onSelectDate,onOpen}) {
   const today=todayStr();
-  const [month,setMonth]=useState(()=>today.slice(0,7));
+  const [month,setMonth]=useState(()=>(selectedDate||today).slice(0,7));
   const [year,number]=month.split("-").map(Number);
   const first=new Date(year,number-1,1).getDay();
   const total=new Date(year,number,0).getDate();
-  const used=new Set(entries.map(e=>e.date));
-  const move=delta=>setMonth(dayString(new Date(year,number-1+delta,1)).slice(0,7));
+  const used=new Set(entries.map(recordDay));
+  const picked=selectedDate?entries.filter(e=>recordDay(e)===selectedDate).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)):[];
+  const move=delta=>{setMonth(dayString(new Date(year,number-1+delta,1)).slice(0,7));onSelectDate("");};
   const arrow={width:32,height:32,border:0,borderRadius:8,background:"#f1efe7",cursor:"pointer"};
   return <section aria-label="작은 달력" style={{background:"#fff",border:"1px solid #e8e6dd",borderRadius:12,padding:14}}>
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
@@ -85,10 +86,21 @@ function MiniMonth({entries,onPick}) {
       {Array.from({length:first},(_,i)=><span key={"blank"+i}/>)}
       {Array.from({length:total},(_,i)=>{
         const date=month+"-"+pad(i+1);
-        return <button key={date} aria-label={date+" 기록 보기"} onClick={()=>onPick(date)} style={{border:0,borderRadius:7,padding:"6px 0",cursor:"pointer",fontSize:12,background:date===today?"#f2c14e":used.has(date)?"#dcefea":"transparent",fontWeight:date===today?800:400}}>{i+1}</button>;
+        return <button key={date} aria-label={date+" 기록 보기"} aria-pressed={date===selectedDate} onClick={()=>onSelectDate(date===selectedDate?"":date)} style={{border:date===selectedDate?"2px solid #173f35":"2px solid transparent",borderRadius:7,padding:"4px 0",cursor:"pointer",fontSize:12,background:date===today?"#f2c14e":used.has(date)?"#dcefea":"transparent",fontWeight:date===today?800:400}}>{i+1}</button>;
       })}
     </div>
-    <div style={{fontSize:11,color:"#5a6158",marginTop:8}}>색칠된 날은 기록이 있는 날</div>
+    {!selectedDate?<div style={{fontSize:11,color:"#5a6158",marginTop:8}}>색칠된 날은 기록이 있는 날 · 누르면 아래에 표시</div>
+    :<div style={{marginTop:12,borderTop:"1px solid #eeece5",paddingTop:10}}>
+      <div style={{fontSize:12,fontWeight:700,marginBottom:6}}>{fmtRecordDay(selectedDate)+" · "+picked.length+"건"}</div>
+      {picked.length===0&&<div style={{fontSize:12,color:"#5a6158"}}>작성한 기록이 없습니다.</div>}
+      <div style={{display:"flex",flexDirection:"column",gap:6,maxHeight:260,overflowY:"auto"}}>
+        {picked.map(e=>{const cat=cats.find(c=>c.id===e.category);return <button key={e.id} type="button" onClick={()=>onOpen(e)} style={{display:"block",width:"100%",flexShrink:0,textAlign:"left",border:"1px solid #e8e6dd",borderRadius:8,background:"#fff",padding:"7px 9px",cursor:"pointer",fontFamily:"inherit"}}>
+          <span style={{display:"flex",alignItems:"center",gap:5,fontSize:11,color:"#5a6158"}}><span aria-hidden="true" style={{width:8,height:8,borderRadius:2,background:cat?.color||"#888",flexShrink:0}}/>{cat?.label}</span>
+          <span style={{display:"block",fontSize:13,fontWeight:700,color:"#173f35",overflowWrap:"anywhere"}}>{e.title}</span>
+          <span style={{display:"block",fontSize:12,color:"#777",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{notePreview(e)}</span>
+        </button>;})}
+      </div>
+    </div>}
   </section>;
 }
 
