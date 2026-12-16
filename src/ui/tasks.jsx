@@ -452,18 +452,20 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
 
         <Lbl>내용</Lbl>
         <MemoEditor initial={restored?.form ?? initial} onChange={updateForm} disabled={saving}/>
-        <fieldset style={{margin:"12px 0",border:"1px solid #ddd",borderRadius:6,padding:10}}><legend>후속 조치</legend>
+        <div style={{margin:"12px 0",border:"1px solid #e3e1d8",borderRadius:10,padding:12,background:"#fbfaf6"}}>
+          <Lbl>후속 조치</Lbl>
           {(form.followUps||[]).map(a=>{
             const change=patch=>f("followUps",latest.current.form.followUps.map(x=>x.id===a.id?{...x,...patch}:x));
-            return <div key={a.id} style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:6}}>
-              <input type="checkbox" aria-label="후속 조치 완료" checked={!!a.done} onChange={e=>change({done:e.target.checked})}/>
-              <input aria-label="후속 조치 내용" value={a.text} placeholder="해야 할 일" style={{flex:"1 1 160px",minWidth:0}} onChange={e=>change({text:e.target.value})}/>
-              <input type="date" aria-label="후속 조치 마감일" value={a.deadline||""} onChange={e=>change({deadline:e.target.value})}/>
-              <button type="button" aria-label="후속 조치 삭제" onClick={()=>f("followUps",latest.current.form.followUps.filter(x=>x.id!==a.id))}>×</button>
+            const box={padding:"9px 10px",border:"1px solid #ddd",borderRadius:8,fontSize:14,background:"#fff",boxSizing:"border-box",fontFamily:"inherit"};
+            return <div key={a.id} style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:6,marginBottom:8}}>
+              <input type="checkbox" aria-label="후속 조치 완료" checked={!!a.done} onChange={e=>change({done:e.target.checked})} style={{width:18,height:18,accentColor:"#173f35",flex:"none"}}/>
+              <input aria-label="후속 조치 내용" value={a.text} placeholder="해야 할 일" style={{...box,flex:"1 1 160px",minWidth:0}} onChange={e=>change({text:e.target.value})}/>
+              <input type="date" aria-label="후속 조치 마감일" value={a.deadline||""} onChange={e=>change({deadline:e.target.value})} style={{...box,flex:"none"}}/>
+              <button type="button" aria-label="후속 조치 삭제" onClick={()=>f("followUps",latest.current.form.followUps.filter(x=>x.id!==a.id))} style={{width:36,height:36,border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#888",fontSize:16,cursor:"pointer",flex:"none"}}>×</button>
             </div>;
           })}
-          <button type="button" onClick={()=>f("followUps",[...(latest.current.form.followUps||[]),{id:uid(),text:"",done:false}])}>+ 후속 조치</button>
-        </fieldset>
+          <button type="button" onClick={()=>f("followUps",[...(latest.current.form.followUps||[]),{id:uid(),text:"",done:false}])} style={{padding:"9px 14px",border:"1px solid #ddd",borderRadius:8,background:"#fff",color:"#173f35",fontSize:13,fontWeight:600,cursor:"pointer"}}>+ 후속 조치</button>
+        </div>
 
         <div style={{marginTop:12}}><Lbl>태그 (검색할 때 쓸 단어)</Lbl></div>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:(form.tags||[]).length?8:0}}>{(form.tags||[]).map(t=><TagChip key={t} tag={t} onRemove={()=>f("tags",form.tags.filter(x=>x!==t))}/>)}</div>
