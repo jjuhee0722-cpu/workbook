@@ -161,7 +161,7 @@ function ActionList({entries,cats,view="pending",onView,sortBy,onSort,priority,o
         const cat=cats.find(c=>c.id===entry.category)||cats[0]||{color:"#888"};
         const dday=getDday(item.deadline);
         return <div key={item.key} style={{background:done?"#f7f7f5":"#fff",border:"1px solid "+(done?"#e5e5e0":"#ddd"),borderLeft:"4px solid "+(done?"#bbb":cat.color),borderRadius:10,padding:"12px 14px",display:"flex",gap:10,alignItems:"flex-start"}}>
-          <input type="checkbox" aria-label={done?item.text+" 미완료로 되돌리기":item.text+" 완료"} checked={done} onChange={()=>followUp?onToggleFollow(entry.id,followUp.id):onToggleEntry(entry.id)} style={{marginTop:3,flexShrink:0,width:22,height:22,accentColor:"#16854b",cursor:"pointer"}}/>
+          <input type="checkbox" aria-label={done?item.text+" 미완료로 되돌리기":item.text+" 완료"} checked={done} onChange={()=>{if(!done&&!window.confirm("'"+item.text+"' 을(를) 완료 처리할까요?"))return;followUp?onToggleFollow(entry.id,followUp.id):onToggleEntry(entry.id);}} style={{marginTop:3,flexShrink:0,width:22,height:22,accentColor:"#16854b",cursor:"pointer"}}/>
           <div style={{flex:1,minWidth:0}}>
             <div style={{display:"flex",alignItems:"center",gap:5,flexWrap:"wrap",marginBottom:5}}>
               <CatBadge id={entry.category} cats={cats}/>

@@ -124,6 +124,7 @@ actionNode().props.onSort("deadline");assert.equal(actionTexts().join("|"),"견�
 // 후속 조치는 원래 기록 제목을 함께 보여준다
 assert.ok(nodes(context.ActionList(actionNode().props)).some(n=>n.children?.includes?.("↳ 수첩 기록")));
 // 체크하면 완료되어 목록에서 빠진다
+context.window={confirm:()=>true};
 nodes(context.ActionList(actionNode().props)).find(n=>n.props["aria-label"]==="견적 요청 완료").props.onChange();
 assert.equal(actionTexts().join("|"),"미완료 업무 완료");
 assert.equal(state[0].find(e=>e.id==="m").title,"수첩 기록");
@@ -208,3 +209,10 @@ assert.equal(cards(render())[0].props.defaultExpanded,true);
 nodes(render()).find(n=>n.type==='button'&&n.children.includes('‹ 돌아가기')).props.onClick();
 assert.ok(actionNode());
 console.log('OK: to-do opens the detail screen and returns to the to-do tab.');
+
+// 할 일 탭 체크박스: 확인창에서 취소하면 완료되지 않고, 확인하면 완료된다
+{let toggled=[];const props={entries:[{id:'c1',kind:'task',title:'확인 테스트',body:'',date:'2026-12-17',done:false,category:'task'}],cats:[],view:'pending',sortBy:'deadline',priority:'all',onView(){},onSort(){},onPriority(){},onToggleEntry:id=>toggled.push(id),onToggleFollow(){},onOpen(){}};
+const box=()=>nodes(context.ActionList(props)).find(n=>n.props.type==='checkbox');
+context.window={confirm:()=>false};box().props.onChange();assert.equal(toggled.length,0);
+context.window={confirm:()=>true};box().props.onChange();assert.deepEqual(toggled,['c1']);
+console.log('OK: to-do completion asks for confirmation.');}

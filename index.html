@@ -1531,7 +1531,10 @@ function ActionList({
       type: "checkbox",
       "aria-label": done ? item.text + " 미완료로 되돌리기" : item.text + " 완료",
       checked: done,
-      onChange: () => followUp ? onToggleFollow(entry.id, followUp.id) : onToggleEntry(entry.id),
+      onChange: () => {
+        if (!done && !window.confirm("'" + item.text + "' 을(를) 완료 처리할까요?")) return;
+        followUp ? onToggleFollow(entry.id, followUp.id) : onToggleEntry(entry.id);
+      },
       style: {
         marginTop: 3,
         flexShrink: 0,
