@@ -10,7 +10,7 @@ const selectionBar=html.slice(html.indexOf('function SelectionBar('),html.indexO
 let state=[],cursor=0;
 function fakeStorage(items){const map=new Map(Object.entries(items));return {get length(){return map.size;},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null};}
 function draft(title){return JSON.stringify({version:1,form:{title,body:title?'':'내용만 적은 초안',tags:[]},tagInput:''});}
-const context={useWide:()=>false,seedEntries:[
+const context={window:{confirm:()=>true,scrollTo(){}},useWide:()=>false,seedEntries:[
   {id:'a',title:'미완료 업무',done:false,category:'task',date:'2026-12-01',updatedAt:1},
   {id:'b',title:'완료 업무',body:'회의에서\n들은 단서',done:true,category:'meeting',date:'2026-11-30',updatedAt:2},
   {id:'c',title:'삭제 업무',done:false,deletedAt:1,category:'task'},

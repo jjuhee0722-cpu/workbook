@@ -1026,7 +1026,10 @@ function NoteRow({
     type: "checkbox",
     "aria-label": a.text + (a.done ? " 미완료로 되돌리기" : " 완료"),
     checked: !!a.done,
-    onChange: () => onToggleFollow && onToggleFollow(entry.id, a.id),
+    onChange: () => {
+      if (!a.done && !window.confirm("'" + a.text + "' 을(를) 완료 처리할까요?")) return;
+      onToggleFollow && onToggleFollow(entry.id, a.id);
+    },
     style: {
       width: 16,
       height: 16,
@@ -1240,7 +1243,10 @@ function NoteRow({
       cursor: "pointer"
     }
   }, "\uC218\uC815"), task && /*#__PURE__*/React.createElement("button", {
-    onClick: () => onToggle(entry.id),
+    onClick: () => {
+      if (!entry.done && !window.confirm("'" + entry.title + "' 업무를 완료 처리할까요?")) return;
+      onToggle(entry.id);
+    },
     "aria-label": entry.done ? "미완료로 되돌리기" : "업무 완료 처리",
     style: {
       padding: "6px 12px",
@@ -1718,7 +1724,9 @@ function SelectionBar({
     }
   }, tasks.length > 0 && /*#__PURE__*/React.createElement("button", {
     disabled: !undoneCount,
-    onClick: onMarkDone,
+    onClick: () => {
+      if (window.confirm(`선택한 업무 ${undoneCount}개를 완료 처리할까요?`)) onMarkDone();
+    },
     style: {
       padding: "8px 12px",
       border: "none",

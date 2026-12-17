@@ -7,7 +7,7 @@ const card=source.slice(source.indexOf('function notePreview('),source.indexOf('
 const dayHelpers=extractFunctions(source,['recordDay','fmtRecordDay']);
 const calendar=source.slice(source.indexOf('function DateView('),source.indexOf('function TagView('));
 let state=[],cursor=0,toggled=false,selected=false;
-const context={React:{createElement:(type,props,...children)=>({type,props:props||{},children}),Fragment:'fragment'},
+const context={window:{confirm:()=>true},React:{createElement:(type,props,...children)=>({type,props:props||{},children}),Fragment:'fragment'},
 useState(initial){const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return [state[i],value=>state[i]=typeof value==='function'?value(state[i]):value];},
 todayStr:()=> '2026-10-27',pad:n=>String(n).padStart(2,'0'),getDday:()=>null,fmtTs:String,sanitizeMemoHtml:x=>x,isTask:e=>e.kind!=='memo'};
 for(const name of ['CatBadge','PriBadge','PhotoGallery','AttachList','TagChip','Empty'])context[name]=function(){};

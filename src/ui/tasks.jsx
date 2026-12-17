@@ -47,7 +47,7 @@ function NoteRow({entry:record,snippet,cats,selectMode,selected,onSelect,onEdit,
   const preview=notePreview(entry);
   const followLine=a=>(
     <label key={a.id} style={{display:"flex",alignItems:"center",gap:7,fontSize:13,color:a.done?"#999":"#444",padding:"3px 0",cursor:"pointer"}}>
-      <input type="checkbox" aria-label={a.text+(a.done?" 미완료로 되돌리기":" 완료")} checked={!!a.done} onChange={()=>onToggleFollow&&onToggleFollow(entry.id,a.id)} style={{width:16,height:16,margin:0,accentColor:"#16854b",cursor:"pointer",flexShrink:0}}/>
+      <input type="checkbox" aria-label={a.text+(a.done?" 미완료로 되돌리기":" 완료")} checked={!!a.done} onChange={()=>{if(!a.done&&!window.confirm("'"+a.text+"' 을(를) 완료 처리할까요?"))return;onToggleFollow&&onToggleFollow(entry.id,a.id);}} style={{width:16,height:16,margin:0,accentColor:"#16854b",cursor:"pointer",flexShrink:0}}/>
       <span style={{textDecoration:a.done?"line-through":"none",overflowWrap:"anywhere"}}>{a.text}</span>
       {a.deadline&&!a.done&&<span style={{fontSize:11,color:"#c0392b",whiteSpace:"nowrap"}}>~{a.deadline.slice(5).replace("-","/")}</span>}
     </label>
@@ -80,7 +80,7 @@ function NoteRow({entry:record,snippet,cats,selectMode,selected,onSelect,onEdit,
         {entry.tags&&entry.tags.length>0&&<div style={{display:"flex",gap:4,flexWrap:"wrap",marginTop:8}}>{entry.tags.map(t=><TagChip key={t} tag={t}/>)}</div>}
         <div style={{display:"flex",alignItems:"center",gap:8,marginTop:10,flexWrap:"wrap"}}>
           <button onClick={()=>onEdit(record)} style={{padding:"6px 12px",border:"1px solid #ddd",borderRadius:7,background:"#fff",color:"#444",cursor:"pointer"}}>수정</button>
-          {task&&<button onClick={()=>onToggle(entry.id)} aria-label={entry.done?"미완료로 되돌리기":"업무 완료 처리"} style={{padding:"6px 12px",border:"1px solid #ddd",borderRadius:7,background:"#fff",color:entry.done?"#888":"#16854b",cursor:"pointer"}}>{entry.done?"↩ 미완료로":"✓ 완료"}</button>}
+          {task&&<button onClick={()=>{if(!entry.done&&!window.confirm("'"+entry.title+"' 업무를 완료 처리할까요?"))return;onToggle(entry.id);}} aria-label={entry.done?"미완료로 되돌리기":"업무 완료 처리"} style={{padding:"6px 12px",border:"1px solid #ddd",borderRadius:7,background:"#fff",color:entry.done?"#888":"#16854b",cursor:"pointer"}}>{entry.done?"↩ 미완료로":"✓ 완료"}</button>}
           <button onClick={()=>onDelete(entry.id)} style={{padding:"6px 12px",border:"1px solid #fcc",borderRadius:7,background:"#fff",color:"#c0392b",cursor:"pointer"}}>삭제</button>
           <span style={{fontSize:10,color:"#bbb",marginLeft:"auto"}}>{fmtTs(entry.updatedAt)}</span>
         </div>
@@ -215,7 +215,7 @@ function SelectionBar({selected,entries,cats,onClear,onMarkDone,onMarkUndone,onD
       </div>
       {/* 액션 */}
       <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-        {tasks.length>0&&<button disabled={!undoneCount} onClick={onMarkDone} style={{padding:"8px 12px",border:"none",borderRadius:7,background:undoneCount?"#16854b":"#59625e",color:"#fff",fontSize:12,fontWeight:700,cursor:undoneCount?"pointer":"default"}}>{undoneCount?`✓ 선택한 업무 완료 (${undoneCount})`:"✓ 이미 완료됨"}</button>}
+        {tasks.length>0&&<button disabled={!undoneCount} onClick={()=>{if(window.confirm(`선택한 업무 ${undoneCount}개를 완료 처리할까요?`))onMarkDone();}} style={{padding:"8px 12px",border:"none",borderRadius:7,background:undoneCount?"#16854b":"#59625e",color:"#fff",fontSize:12,fontWeight:700,cursor:undoneCount?"pointer":"default"}}>{undoneCount?`✓ 선택한 업무 완료 (${undoneCount})`:"✓ 이미 완료됨"}</button>}
         {doneCount>0&&<button onClick={onMarkUndone} style={{padding:"8px 12px",border:"none",borderRadius:7,background:"#e67e22",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>↩ 미완료로 되돌리기 ({doneCount})</button>}
         {onSetKind&&tasks.length>0&&<button onClick={()=>{if(window.confirm(`선택한 할 일 ${tasks.length}개를 메모로 바꿀까요?\n내용·완료 여부·마감기한은 그대로 남고, 할 일 탭에서는 빠집니다.`))onSetKind("memo");}} style={{padding:"8px 12px",border:"none",borderRadius:7,background:"#2c6e9b",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>📝 메모로 바꾸기 ({tasks.length})</button>}
         {onSetKind&&memoCount>0&&<button onClick={()=>onSetKind("task")} style={{padding:"8px 12px",border:"none",borderRadius:7,background:"#6c5ce7",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>☑ 할 일로 바꾸기 ({memoCount})</button>}
