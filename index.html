@@ -1890,6 +1890,9 @@ function MemoEditor({
     role: "toolbar",
     "aria-label": "\uBA54\uBAA8 \uC11C\uC2DD",
     style: {
+      position: "sticky",
+      top: 0,
+      zIndex: 5,
       display: "flex",
       gap: 6,
       flexWrap: "wrap",
@@ -2292,7 +2295,7 @@ function EntryModal({
       flex: 1,
       minHeight: 0,
       overflowY: "auto",
-      padding: "14px 18px 16px"
+      padding: "0 18px 16px"
     }
   }, /*#__PURE__*/React.createElement("fieldset", {
     disabled: saving,
@@ -2300,7 +2303,7 @@ function EntryModal({
       border: 0,
       minWidth: 0,
       margin: 0,
-      padding: 0
+      padding: "14px 0 0"
     }
   }, /*#__PURE__*/React.createElement("div", {
     role: "group",

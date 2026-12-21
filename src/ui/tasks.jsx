@@ -281,7 +281,7 @@ function MemoEditor({initial,onChange,disabled}) {
   }
   const buttonStyle={padding:"7px 10px",border:"1px solid #ddd",borderRadius:7,background:"#fff",cursor:"pointer",fontSize:13};
   return <div style={{marginBottom:12}}>
-    <div role="toolbar" aria-label="메모 서식" style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",padding:8,background:"#f6f6f6",border:"1px solid #ddd",borderRadius:"8px 8px 0 0"}}>
+    <div role="toolbar" aria-label="메모 서식" style={{position:"sticky",top:0,zIndex:5,display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",padding:8,background:"#f6f6f6",border:"1px solid #ddd",borderRadius:"8px 8px 0 0"}}>
       <button type="button" title="선택한 글씨 굵게" onMouseDown={e=>e.preventDefault()} onClick={()=>format("bold")} style={{...buttonStyle,fontWeight:800}}>굵게 B</button>
       <select aria-label="글씨 크기" defaultValue="" onChange={e=>{format("fontSize",e.target.value);e.target.value="";}} style={buttonStyle}>
         <option value="" disabled>글씨 크기</option><option value="2">작게 (12)</option><option value="3">보통 (14)</option><option value="5">크게 (20)</option>
@@ -429,8 +429,8 @@ function EntryModal({initial,userId,cats,onSubmit,onClose}) {
           </div>
         </div>
 
-        <div style={{flex:1,minHeight:0,overflowY:"auto",padding:"14px 18px 16px"}}>
-        <fieldset disabled={saving} style={{border:0,minWidth:0,margin:0,padding:0}}>
+        <div style={{flex:1,minHeight:0,overflowY:"auto",padding:"0 18px 16px"}}>
+        <fieldset disabled={saving} style={{border:0,minWidth:0,margin:0,padding:"14px 0 0"}}>
 
         <div role="group" aria-label="기록 유형" style={{display:"flex",gap:4,padding:4,marginBottom:12,background:"#e6e6e1",borderRadius:8}}>
           {[["memo","메모"],["task","할 일"]].map(([kind,label])=>{
