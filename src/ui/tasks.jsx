@@ -233,7 +233,7 @@ function SelectionBar({selected,entries,cats,onClear,onMarkDone,onMarkUndone,onD
 function sanitizeMemoHtml(html) {
   const source=new DOMParser().parseFromString(String(html||""),"text/html");
   const output=document.createElement("div");
-  const allowed=new Set(["B","STRONG","SPAN","DIV","P","BR","FONT"]);
+  const allowed=new Set(["B","STRONG","U","SPAN","DIV","P","BR","FONT"]);
   const blocked=new Set(["SCRIPT","STYLE","IFRAME","OBJECT","SVG","MATH","TEMPLATE"]);
   function copy(node,parent){
     if(node.nodeType===3){parent.appendChild(document.createTextNode(node.textContent));return;}
@@ -245,6 +245,7 @@ function sanitizeMemoHtml(html) {
     const size=node.style.fontSize||({2:"12px",3:"14px",5:"20px"}[node.getAttribute("size")]||"");
     if(["12px","14px","20px"].includes(size))el.style.fontSize=size;
     if(["bold","700"].includes(node.style.fontWeight))el.style.fontWeight="700";
+    if((node.style.textDecorationLine||node.style.textDecoration||"").includes("underline"))el.style.textDecoration="underline";
     Array.from(node.childNodes).forEach(n=>copy(n,el));parent.appendChild(el);
   }
   Array.from(source.body.childNodes).forEach(n=>copy(n,output));
@@ -283,6 +284,7 @@ function MemoEditor({initial,onChange,disabled}) {
   return <div style={{marginBottom:12}}>
     <div role="toolbar" aria-label="메모 서식" style={{position:"sticky",top:0,zIndex:5,display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",padding:8,background:"#f6f6f6",border:"1px solid #ddd",borderRadius:"8px 8px 0 0"}}>
       <button type="button" title="선택한 글씨 굵게" onMouseDown={e=>e.preventDefault()} onClick={()=>format("bold")} style={{...buttonStyle,fontWeight:800}}>굵게 B</button>
+      <button type="button" title="선택한 글씨 밑줄" aria-label="밑줄" onMouseDown={e=>e.preventDefault()} onClick={()=>format("underline")} style={{...buttonStyle,textDecoration:"underline"}}>밑줄 U</button>
       <select aria-label="글씨 크기" defaultValue="" onChange={e=>{format("fontSize",e.target.value);e.target.value="";}} style={buttonStyle}>
         <option value="" disabled>글씨 크기</option><option value="2">작게 (12)</option><option value="3">보통 (14)</option><option value="5">크게 (20)</option>
       </select>

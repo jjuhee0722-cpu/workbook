@@ -1810,7 +1810,7 @@ function SelectionBar({
 function sanitizeMemoHtml(html) {
   const source = new DOMParser().parseFromString(String(html || ""), "text/html");
   const output = document.createElement("div");
-  const allowed = new Set(["B", "STRONG", "SPAN", "DIV", "P", "BR", "FONT"]);
+  const allowed = new Set(["B", "STRONG", "U", "SPAN", "DIV", "P", "BR", "FONT"]);
   const blocked = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "SVG", "MATH", "TEMPLATE"]);
   function copy(node, parent) {
     if (node.nodeType === 3) {
@@ -1832,6 +1832,7 @@ function sanitizeMemoHtml(html) {
     }[node.getAttribute("size")] || "";
     if (["12px", "14px", "20px"].includes(size)) el.style.fontSize = size;
     if (["bold", "700"].includes(node.style.fontWeight)) el.style.fontWeight = "700";
+    if ((node.style.textDecorationLine || node.style.textDecoration || "").includes("underline")) el.style.textDecoration = "underline";
     Array.from(node.childNodes).forEach(n => copy(n, el));
     parent.appendChild(el);
   }
@@ -1911,7 +1912,17 @@ function MemoEditor({
       ...buttonStyle,
       fontWeight: 800
     }
-  }, "\uAD75\uAC8C B"), /*#__PURE__*/React.createElement("select", {
+  }, "\uAD75\uAC8C B"), /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    title: "\uC120\uD0DD\uD55C \uAE00\uC528 \uBC11\uC904",
+    "aria-label": "\uBC11\uC904",
+    onMouseDown: e => e.preventDefault(),
+    onClick: () => format("underline"),
+    style: {
+      ...buttonStyle,
+      textDecoration: "underline"
+    }
+  }, "\uBC11\uC904 U"), /*#__PURE__*/React.createElement("select", {
     "aria-label": "\uAE00\uC528 \uD06C\uAE30",
     defaultValue: "",
     onChange: e => {
